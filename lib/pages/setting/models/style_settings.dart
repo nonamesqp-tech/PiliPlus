@@ -25,6 +25,7 @@ import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/main.dart' show MyApp;
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/pages/setting/widgets/dual_slider_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
@@ -124,6 +125,20 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.animation),
     getSubtitle: () => '当前：${Pref.pageTransition.name}',
     onTap: _showTransitionDialog,
+  ),
+  NormalModel(
+    title: '护眼模式',
+    subtitle: '全局降低蓝光、整体偏暖（含视频），夜间看片更舒服',
+    leading: const Icon(Icons.visibility_outlined),
+    getSubtitle: () => '当前：${_eyeCareLabels[Pref.eyeCareLevel.clamp(0, 3)]}',
+    onTap: _showEyeCareDialog,
+  ),
+  NormalModel(
+    title: 'App 亮度',
+    subtitle: '只压暗本应用画面（含视频），不改系统亮度；拖到 100% 跟随系统',
+    leading: const Icon(Icons.brightness_6_outlined),
+    getSubtitle: () => '当前：${(Pref.appBrightness * 100).round()}%',
+    onTap: _showBrightnessDialog,
   ),
   const SwitchModel(
     title: '优化平板导航栏',
@@ -690,6 +705,54 @@ void _showSpringDialog(BuildContext context, _) {
       ],
     ),
   );
+}
+
+const List<String> _eyeCareLabels = ['关闭', '弱', '中', '强'];
+
+Future<void> _showEyeCareDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<int>(
+    context: context,
+    builder: (context) => SelectDialog<int>(
+      title: '护眼模式',
+      value: Pref.eyeCareLevel,
+      values: const [(0, '关闭'), (1, '弱'), (2, '中'), (3, '强')],
+    ),
+  );
+  if (res != null) {
+    MyApp.eyeCareNotifier.value = res;
+    GStorage.setting
+        .put(SettingBoxKey.eyeCareLevel, res)
+        .whenComplete(setState);
+  }
+}
+
+Future<void> _showBrightnessDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<double>(
+    context: context,
+    builder: (context) => SliderDialog(
+      title: const Text('App 亮度'),
+      min: 20,
+      max: 100,
+      divisions: 8,
+      precise: 0,
+      suffix: '%',
+      value: Pref.appBrightness * 100,
+      presets: const [20, 30, 40, 50, 60, 70, 80, 90, 100],
+    ),
+  );
+  if (res != null) {
+    final brightness = (res / 100).clamp(0.2, 1.0);
+    MyApp.brightnessNotifier.value = brightness;
+    GStorage.setting
+        .put(SettingBoxKey.appBrightness, brightness)
+        .whenComplete(setState);
+  }
 }
 
 Future<void> _showTransitionDialog(

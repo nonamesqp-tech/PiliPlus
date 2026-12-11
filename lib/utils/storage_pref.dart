@@ -103,6 +103,107 @@ abstract final class Pref {
     _ => ThemeMode.system,
   };
 
+  /// 0=关闭, 1=弱, 2=中, 3=强
+  static int get eyeCareLevel =>
+      _setting.get(SettingBoxKey.eyeCareLevel, defaultValue: 0);
+
+  /// App 亮度 0.2 ~ 1.0，1.0 表示跟随系统
+  static double get appBrightness =>
+      (_setting.get(SettingBoxKey.appBrightness, defaultValue: 1.0) as num)
+          .toDouble()
+          .clamp(0.2, 1.0);
+
+  /// 应用内悬浮球
+  static bool get orbEnabled =>
+      _setting.get(SettingBoxKey.orbEnabled, defaultValue: true);
+
+  static bool get orbAutoHide =>
+      _setting.get(SettingBoxKey.orbAutoHide, defaultValue: true);
+
+  /// 悬浮球上次位置（像素，持久化，重启恢复；null 表示未记录）
+  static double? get orbPosX {
+    final raw = _setting.get(SettingBoxKey.orbPosX);
+    return raw is num ? raw.toDouble() : null;
+  }
+
+  static double? get orbPosY {
+    final raw = _setting.get(SettingBoxKey.orbPosY);
+    return raw is num ? raw.toDouble() : null;
+  }
+
+  /// AI 视频总结历史（`List<Map>` 序列化，最新在前）
+  static List<dynamic> get aiHistory {
+    final raw = _setting.get(SettingBoxKey.aiHistory);
+    return raw is List ? raw : const <dynamic>[];
+  }
+
+  /// AI 视频总结 - 自定义 API
+  static String get aiSummarySource =>
+      (_setting.get(SettingBoxKey.aiSummarySource, defaultValue: 'bili')
+          as String?) ??
+      'bili';
+
+  /// 自定义总结提示词；空字符串代表使用默认提示词（kDefaultSummaryPrompt）。
+  static String get aiPrompt =>
+      (_setting.get(SettingBoxKey.aiPrompt, defaultValue: '') as String?) ?? '';
+
+  static bool get aiUseCustom =>
+      _setting.get(SettingBoxKey.aiUseCustom, defaultValue: false);
+
+  static String get aiApiBaseUrl =>
+      _setting.get(SettingBoxKey.aiApiBaseUrl, defaultValue: '') ?? '';
+
+  static String get aiApiKey =>
+      _setting.get(SettingBoxKey.aiApiKey, defaultValue: '') ?? '';
+
+  static String get aiModel =>
+      _setting.get(SettingBoxKey.aiModel, defaultValue: 'gpt-4o-mini') ??
+      'gpt-4o-mini';
+
+  /// 缓存导出位置
+  static String? get cacheExportPath =>
+      _setting.get(SettingBoxKey.cacheExportPath);
+
+  /// 远程缓存目录（WebDAV 导出时使用的自定义子目录）
+  static String get cacheRemoteDir =>
+      (_setting.get(SettingBoxKey.cacheRemoteDir, defaultValue: '') as String?) ??
+      '';
+
+  /// 用户添加的多个本地缓存目录（绝对路径列表）
+  static List<String> get cacheDirs {
+    final raw = _setting.get(SettingBoxKey.cacheDirs);
+    if (raw == null) return const [];
+    if (raw is List) {
+      return raw.whereType<String>().toList();
+    }
+    return const [];
+  }
+
+  /// 用户添加的多个远程 WebDAV 缓存目录（共用「远程缓存配置」的地址与账号）
+  static String get cacheRemoteActive =>
+      (_setting.get(SettingBoxKey.cacheRemoteActive, defaultValue: '')
+          as String?) ??
+      '';
+
+  static List<String> get cacheRemoteDirs {
+    final raw = _setting.get(SettingBoxKey.cacheRemoteDirs);
+    if (raw is! List) return const [];
+    return raw.whereType<String>().toList();
+  }
+
+  /// 远程缓存自定义地址（WebDAV 端点，独立于全局 WebDAV 设置）
+  static String get cacheRemoteUri =>
+      (_setting.get(SettingBoxKey.cacheRemoteUri, defaultValue: '') as String?) ??
+      '';
+
+  static String get cacheRemoteUsername =>
+      (_setting.get(SettingBoxKey.cacheRemoteUsername, defaultValue: '') as String?) ??
+      '';
+
+  static String get cacheRemotePassword =>
+      (_setting.get(SettingBoxKey.cacheRemotePassword, defaultValue: '') as String?) ??
+      '';
+
   static List<double> get springDescription => List<double>.from(
     _setting.get(SettingBoxKey.springDescription) ??
         // duration: 0.3, bounce: 0.0

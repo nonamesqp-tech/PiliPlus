@@ -1,3 +1,5 @@
+import 'package:PiliPlus/pages/setting/models/ai_settings.dart';
+import 'package:PiliPlus/pages/setting/models/cache_settings.dart';
 import 'package:PiliPlus/pages/setting/models/dm_settings.dart';
 import 'package:PiliPlus/pages/setting/models/dyn_settings.dart';
 import 'package:PiliPlus/pages/setting/models/extra_settings.dart';
@@ -19,6 +21,8 @@ enum SettingType {
   dynSetting('动态设置'),
   styleSetting('外观设置'),
   extraSetting('其它设置'),
+  aiSetting('AI 设置'),
+  cacheSetting('缓存设置'),
   webdavSetting('WebDAV 设置'),
   about('关于'),
   ;
@@ -36,6 +40,8 @@ enum SettingType {
     .replySetting => replySettings,
     .styleSetting => styleSettings,
     .extraSetting => extraSettings,
+    .aiSetting => aiSettings,
+    .cacheSetting => cacheSettings,
     .webdavSetting || .about => throw UnimplementedError(),
   };
 }

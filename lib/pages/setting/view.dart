@@ -89,6 +89,16 @@ class _SettingPageState extends State<SettingPage> {
       icon: Icon(Icons.extension_outlined),
     ),
     _SettingsModel(
+      type: .aiSetting,
+      subtitle: '悬浮球、AI 视频总结接口',
+      icon: Icon(Icons.smart_toy_outlined),
+    ),
+    _SettingsModel(
+      type: .cacheSetting,
+      subtitle: '缓存导出、保存位置（含远程硬盘）',
+      icon: Icon(Icons.folder_zip_outlined),
+    ),
+    _SettingsModel(
       type: .webdavSetting,
       icon: Icon(MdiIcons.databaseCogOutline),
     ),
