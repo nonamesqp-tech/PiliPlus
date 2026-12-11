@@ -1187,10 +1187,14 @@ class VideoDetailController extends GetxController
       }
     }
     if (subtitle == null) return;
-    await _setSub(index, subtitle);
+    await _setSub(index, subtitle, remember: remember);
   }
 
-  Future<void> _setSub(int index, SubtitleData subtitle) async {
+  Future<void> _setSub(
+    int index,
+    SubtitleData subtitle, {
+    bool remember = true,
+  }) async {
     final sub = subtitles[index - 1];
 
     String subUri = subtitle.id;
