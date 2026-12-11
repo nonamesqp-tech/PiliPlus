@@ -51,11 +51,14 @@ jobs:
           channel: stable
           cache: true
 
+      - uses: android-actions/setup-android@v3
+
       - name: Android SDK 37
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
           echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          ls "$ANDROID_SDK_ROOT/platforms"
 
       - name: 同步 README / Release 说明
         if: github.event_name == 'workflow_dispatch'
