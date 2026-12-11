@@ -1,0 +1,88 @@
+{
+  "updatedNote": "本段由 scripts/gen_readme.py 根据本文件生成，改内容请改 docs/features.json 后运行 `python3 scripts/gen_readme.py`。",
+  "features": [
+    {
+      "id": "theme",
+      "title": "界面向 B 站原生靠拢",
+      "summary": "页面底色与卡片分色、卡片结构重排、封面比例对齐",
+      "detail": [
+        "页面底 `#F4F4F6` + 纯白卡片（深色 `#121212` / `#1E1F22`），卡片不再和背景糊成一片",
+        "视频卡片重构：封面**左下角**播放数/弹幕数白字、**右下角**时长，底部 36dp 渐变遮罩",
+        "封面比例 16:10 → **1.4**，圆角 8，卡片零外边距",
+        "标题固定预留两行（15sp / 行高 1.32），UP 行带 `UP` 描边标签",
+        "评论区楼中楼改用色块 + 圆角 4，正文与用户名提到全对比度，分隔线改成不透明"
+      ],
+      "images": ["screenshots/theme-home.jpg", "screenshots/card-compare.jpg"],
+      "captions": ["主页：底部导航与卡片底色", "卡片结构：右为原生 B 站，左为本改版"],
+      "paths": ["lib/utils/theme_utils.dart", "lib/common/widgets/video_card/video_card_v.dart", "lib/pages/video/reply/widgets/reply_item_grpc.dart"]
+    },
+    {
+      "id": "eyecare",
+      "title": "护眼模式",
+      "summary": "四档降蓝偏暖，含视频画面，即时生效",
+      "detail": [
+        "颜色矩阵整体降蓝偏暖，四档（关闭 / 弱 / 中 / 强）",
+        "**包含视频画面**——与浏览器油猴脚本默认排除 `<video>` 的做法不同，这里按「护眼」本意不排除",
+        "改完立刻生效，不用重启"
+      ],
+      "images": ["screenshots/eyecare.jpg"],
+      "captions": ["护眼模式 · 中"],
+      "paths": ["lib/main.dart", "lib/pages/setting/models/style_settings.dart"]
+    },
+    {
+      "id": "brightness",
+      "title": "App 亮度",
+      "summary": "只压暗本应用画面，不动系统亮度",
+      "detail": [
+        "20%–100% 滑块，外加一排预设档位（20/30/…/100）",
+        "只压暗本应用画面（含视频），**不改系统亮度**，拖到 100% 即跟随系统",
+        "和播放器自带的亮度调节互不干扰（走颜色矩阵，不碰系统背光）"
+      ],
+      "images": ["screenshots/brightness-100.jpg", "screenshots/brightness-40.jpg"],
+      "captions": ["100%（跟随系统）", "40%"],
+      "paths": ["lib/main.dart", "lib/pages/setting/widgets/slider_dialog.dart"]
+    },
+    {
+      "id": "orb",
+      "title": "悬浮球工作台",
+      "summary": "应用内静音 / AI 视频总结 / 历史搜索，闲置半沉",
+      "detail": [
+        "**一键静音** —— 只静音本 App 播放器，不动系统媒体音量",
+        "**AI 视频总结** —— 就近把当前视频丢给模型，结果直接出卡片",
+        "**历史记录** —— 最近 30 条，可按标题/摘要/来源搜索，可单条回看、可清空",
+        "闲置 4 秒后**半沉入屏幕边缘**并半透明；点一下 / 拖动 / 展开立刻恢复完整",
+        "位置会记住，重启后还在原处"
+      ],
+      "images": [],
+      "captions": [],
+      "paths": ["lib/widgets/floating_orb/", "lib/main.dart"]
+    },
+    {
+      "id": "ai",
+      "title": "AI 视频总结可接自己的模型",
+      "summary": "任意 OpenAI 兼容接口 + 自定义提示词 + 本地历史",
+      "detail": [
+        "填 `api_url` / `api_key` / `model` 三个字段即可对接任意 **OpenAI 兼容**接口",
+        "总结提示词可改，也能一键「恢复默认」",
+        "结果进历史记录（本地 Hive，最多 30 条）",
+        "B 站自身不提供 AI 总结（无字幕轨等）时自动降级走你的模型"
+      ],
+      "images": [],
+      "captions": [],
+      "paths": ["lib/http/ai_custom.dart", "lib/services/ai_summary/", "lib/pages/setting/models/ai_settings.dart"]
+    },
+    {
+      "id": "webdav",
+      "title": "离线缓存支持 WebDAV 远程播放",
+      "summary": "远程缓存并进同一个列表，可直接播、可拖进度",
+      "detail": [
+        "原版只认本地目录；现在会把 WebDAV 上的缓存条目并进「离线缓存」同一个列表",
+        "**直接播放**：本地起 127.0.0.1 的 HTTP 代理，按 Range 透传给播放器，所以能拖进度条，不必先整包下载",
+        "配置复用原版已有的 WebDAV 设置项，不用重复填写"
+      ],
+      "images": [],
+      "captions": [],
+      "paths": ["lib/services/download/download_service.dart", "lib/services/download/remote_cache_proxy.dart"]
+    }
+  ]
+}

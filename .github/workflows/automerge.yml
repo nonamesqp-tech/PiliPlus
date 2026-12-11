@@ -1,0 +1,50 @@
+name: Auto merge sync PR
+
+# 同步 PR 的构建通过后自动合并，并触发一次带 Release 的正式构建。
+on:
+  workflow_run:
+    workflows: ["Build APK"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  merge:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 找带 automerge 标签的 PR
+        id: find
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA="${{ github.event.workflow_run.head_sha }}"
+          NUM=$(gh pr list --repo "${{ github.repository }}" --state open \
+                  --json number,headRefOid,labels \
+                  -q "[.[] | select(.headRefOid==\"$SHA\") | select(any(.labels[]?; .name==\"automerge\")) | .number] | first // empty")
+          echo "number=$NUM" >> "$GITHUB_OUTPUT"
+          [ -n "$NUM" ] && echo "命中 PR #$NUM" || echo "没有待合并的 PR"
+
+      - name: 合并
+        if: steps.find.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr merge "${{ steps.find.outputs.number }}" --repo "${{ github.repository }}" \
+            --squash --delete-branch
+
+      - name: 触发发版构建
+        if: steps.find.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sleep 5
+          gh workflow run custom-build.yml --repo "${{ github.repository }}" \
+            --ref "${{ github.event.repository.default_branch }}" \
+            -f publish=true -f variant=both

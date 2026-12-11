@@ -1,0 +1,159 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "出哪个包"
+        type: choice
+        options: [both, orig, alt]
+        default: both
+      publish:
+        description: "构建完成后创建/更新 Release（tag 触发时自动开启）"
+        type: boolean
+        default: false
+  push:
+    tags: ["custom-*"]
+  pull_request:
+    branches: ["custom/**"]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: "3.47.9"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 腾磁盘
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true
+          df -h / | tail -1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Android SDK 37
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: 同步 README / Release 说明
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python3 scripts/gen_readme.py
+          if ! git diff --quiet -- README.md docs/release-notes.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add README.md docs/release-notes.md
+            git commit -m "docs: 根据 docs/features.json 重新生成"
+            git push || echo "::warning::推送文档更新失败（可能是 tag 构建或权限不足）"
+          else
+            echo "文档已是最新"
+          fi
+
+      - name: 给 Flutter SDK 打补丁
+        run: bash scripts/apply-sdk-patches.sh "$GITHUB_WORKSPACE"
+
+      - name: 解析依赖
+        run: |
+          # 上游 pubspec.lock 把 media_kit / flutter_inappwebview 钉在远端已不可达的
+          # git commit 上（上游 force-push 过），只能让 pub 重新解析。
+          rm -f pubspec.lock
+          flutter pub get
+
+      - name: 给 material_ui 打补丁
+        run: bash scripts/apply-material-patches.sh "$GITHUB_WORKSPACE"
+
+      - name: 配置签名
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "::error::缺少 KEYSTORE_BASE64 —— 出的是不可覆盖升级的包，请在 Settings → Secrets 配置"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          cat > android/key.properties <<EOF
+          storeFile=$RUNNER_TEMP/release.jks
+          storePassword=${KEYSTORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+
+      - name: 调 Gradle 内存
+        run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError/' android/gradle.properties
+          cat android/gradle.properties
+
+      - name: 读版本号
+        id: ver
+        run: |
+          V=$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          echo "value=$V" >> "$GITHUB_OUTPUT"
+          echo "version=$V"
+
+      - name: 构建（主版）
+        if: inputs.variant != 'alt'
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             "$RUNNER_TEMP/PiliPlus-custom-${{ steps.ver.outputs.value }}-arm64.apk"
+
+      - name: 构建（ALT 共存版）
+        if: inputs.variant != 'orig'
+        run: |
+          sed -i 's/applicationId = "com.example.piliplus"/applicationId = "com.example.piliplus.alt"/' android/app/build.gradle.kts
+          sed -i 's|<string name="app_name">PiliPlus</string>|<string name="app_name">PiliPlus Alt</string>|' \
+                 android/app/src/main/res/values/string.xml
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             "$RUNNER_TEMP/PiliPlus-custom-${{ steps.ver.outputs.value }}-alt-arm64.apk"
+
+      - name: 校验产物
+        run: |
+          ls -l "$RUNNER_TEMP"/*.apk
+          cd "$RUNNER_TEMP"
+          sha256sum *.apk | tee SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PiliPlus-custom-${{ steps.ver.outputs.value }}
+          path: |
+            ${{ runner.temp }}/*.apk
+            ${{ runner.temp }}/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('custom-{0}', steps.ver.outputs.value) }}
+          name: PiliPlus 定制版 ${{ steps.ver.outputs.value }}
+          body_path: docs/release-notes.md
+          files: |
+            ${{ runner.temp }}/*.apk
+            ${{ runner.temp }}/SHA256SUMS.txt
+          fail_on_unmatched_files: true

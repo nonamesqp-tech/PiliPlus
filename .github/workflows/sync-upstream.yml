@@ -1,0 +1,102 @@
+name: Sync upstream
+
+# 每天北京时间 04:00 检查上游新版本，把我们的改动 rebase 到新 tag 上。
+# 干净 → 推送分支 + 开 PR（带 automerge 标签，构建通过后自动合并并发版）
+# 有冲突 → 开 issue，列出冲突文件，等人工/Copilot 介入
+
+on:
+  schedule:
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 读当前基线
+        id: base
+        run: |
+          if [ -f docs/upstream-base.txt ]; then
+            echo "tag=$(tr -d '[:space:]' < docs/upstream-base.txt)" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)" >> "$GITHUB_OUTPUT"
+          fi
+          echo "baseline=${{ steps.base.outputs.tag }}"
+
+      - name: 拉上游 tags
+        id: up
+        run: |
+          git remote add upstream https://github.com/bggRGjQaUbCoE/PiliPlus.git 2>/dev/null || true
+          git fetch upstream --tags --force --quiet
+          LATEST=$(git tag -l '2.*' --sort=-creatordate | head -1)
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          echo "上游最新：$LATEST（本地基线 ${{ steps.base.outputs.tag }}）"
+
+      - name: 是否有新版本
+        id: check
+        run: |
+          if [ "${{ steps.up.outputs.latest }}" = "${{ steps.base.outputs.tag }}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "已是最新，跳过"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: rebase 到新 tag
+        id: rebase
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          set +e
+          BR="sync/upstream-${{ steps.up.outputs.latest }}"
+          git checkout -B "$BR"
+          git rebase --onto "${{ steps.up.outputs.latest }}" "${{ steps.base.outputs.tag }}"
+          RC=$?
+          if [ $RC -ne 0 ]; then
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt" || true
+            git rebase --abort
+            echo "冲突文件："
+            cat "$RUNNER_TEMP/conflicts.txt" || true
+          else
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+            echo "${{ steps.up.outputs.latest }}" > docs/upstream-base.txt
+            git add docs/upstream-base.txt
+            git commit -q -m "chore: 上游基线更新到 ${{ steps.up.outputs.latest }}"
+            echo "rebase 干净"
+          fi
+
+      - name: 干净 → 推送并开 PR
+        if: steps.check.outputs.skip == 'false' && steps.rebase.outputs.conflict == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BR="sync/upstream-${{ steps.up.outputs.latest }}"
+          git push -f origin "$BR"
+          gh label create automerge --color 0e8a16 --description "构建通过后自动合并" 2>/dev/null || true
+          BODY=$(printf '把本仓库的定制改动 rebase 到上游 `%s`。\n\n- 基线：`%s` → `%s`\n- 构建验证通过后会自动合并并出包\n\n若某些补丁不再适用，构建会失败，届时改 `lib/scripts/` 里的补丁或对应源码即可。' "${{ steps.up.outputs.latest }}" "${{ steps.base.outputs.tag }}" "${{ steps.up.outputs.latest }}")
+          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BR" \
+            --title "跟随上游 ${{ steps.up.outputs.latest }}" \
+            --body "$BODY" --label automerge 2>/dev/null || \
+          gh pr edit "$BR" --add-label automerge 2>/dev/null || true
+
+      - name: 冲突 → 开 issue
+        if: steps.rebase.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BR="sync/upstream-${{ steps.up.outputs.latest }}"
+          FILES=$(cat "$RUNNER_TEMP/conflicts.txt" 2>/dev/null || echo '（未能列出）')
+          BODY=$(printf '上游 **%s** 与本仓库改动冲突，自动 rebase 已中止（工作树已还原，未推送任何东西）。\n\n**冲突文件**\n```\n%s\n```\n\n处理办法：本地 `git fetch upstream --tags && git rebase --onto %s %s`，或直接把这份 issue 交给 Copilot / 人工解决后开 PR。' \
+            "${{ steps.up.outputs.latest }}" "$FILES" "${{ steps.up.outputs.latest }}" "${{ steps.base.outputs.tag }}")
+          gh issue create --title "上游 ${{ steps.up.outputs.latest }} 同步冲突" --body "$BODY" \
+            --label automerge 2>/dev/null || gh issue create --title "上游 ${{ steps.up.outputs.latest }} 同步冲突" --body "$BODY"
