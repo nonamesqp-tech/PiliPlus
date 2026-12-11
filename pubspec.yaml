@@ -57,11 +57,10 @@ dependencies:
       url: https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git
       path: cached_network_image
       ref: develop
+  # 上游 fork 的提交已被 force-push 掉（not our ref），main 头又删了 DanmakuScreen.size
+  # 与 ContentItem.extra，故把能编译的版本内联到 third_party 走路径依赖。
   canvas_danmaku:
-    git:
-      url: https://github.com/bggRGjQaUbCoE/canvas_danmaku.git
-      # main 已前进，新版本去掉了 DanmakuScreen 的 size 参数，钉在最后一个带该参数的提交
-      ref: d4ae1a17ea012332cb5d45199a12a1b633674e93
+    path: third_party/canvas_danmaku
   catcher_2:
     git:
       url: https://github.com/My-Responsitories/catcher_2.git
@@ -84,11 +83,9 @@ dependencies:
   dynamic_color: ^2.1.0
   easy_debounce: ^2.0.3
   encrypt: ^5.0.3
+  # 同上：dev 头的 migrate refresh mixin 删掉了 lib/refresh.dart 的 OnDrag
   extended_nested_scroll_view:
-    git:
-      url: https://github.com/bggRGjQaUbCoE/extended_nested_scroll_view.git
-      # dev 头（migrate refresh mixin）去掉了 lib/refresh.dart 里的 OnDrag，钉在其父提交
-      ref: c90cbf478442dd87a2b1d44706e051a94d0f949d
+    path: third_party/extended_nested_scroll_view
   ffi: ^2.2.0
   file_picker: ^13.1.0
   fixnum: ^1.1.1

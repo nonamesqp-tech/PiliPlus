@@ -2,7 +2,7 @@ name: Sync upstream
 
 # 每天北京时间 04:00 检查上游新版本，把我们的改动 rebase 到新 tag 上。
 # 干净 → 推送分支 + 开 PR（带 automerge 标签，构建通过后自动合并并发版）
-# 有冲突 → 开 issue，列出冲突文件，等人工/Copilot 介入
+# 有冲突 → 开 issue 并指派给 Copilot 编码代理（云端主机），由它解决冲突后推 PR
 
 on:
   schedule:
@@ -98,5 +98,10 @@ jobs:
           FILES=$(cat "$RUNNER_TEMP/conflicts.txt" 2>/dev/null || echo '（未能列出）')
           BODY=$(printf '上游 **%s** 与本仓库改动冲突，自动 rebase 已中止（工作树已还原，未推送任何东西）。\n\n**冲突文件**\n```\n%s\n```\n\n处理办法：本地 `git fetch upstream --tags && git rebase --onto %s %s`，或直接把这份 issue 交给 Copilot / 人工解决后开 PR。' \
             "${{ steps.up.outputs.latest }}" "$FILES" "${{ steps.up.outputs.latest }}" "${{ steps.base.outputs.tag }}")
-          gh issue create --title "上游 ${{ steps.up.outputs.latest }} 同步冲突" --body "$BODY" \
-            --label automerge 2>/dev/null || gh issue create --title "上游 ${{ steps.up.outputs.latest }} 同步冲突" --body "$BODY"
+          # 直接把这份 issue 指派给 Copilot 编码代理：GitHub 会给它开一台云端主机，
+          # 在仓库副本里完成 rebase / 冲突解决并推回 PR 分支，人只需 review。
+          TITLE="上游 ${{ steps.up.outputs.latest }} 同步冲突"
+          gh issue create --title "$TITLE" --body "$BODY" --assignee copilot --label automerge 2>/dev/null \
+            || gh issue create --title "$TITLE" --body "$BODY" --assignee copilot 2>/dev/null \
+            || gh issue create --title "$TITLE" --body "$BODY" --label automerge 2>/dev/null \
+            || gh issue create --title "$TITLE" --body "$BODY"
