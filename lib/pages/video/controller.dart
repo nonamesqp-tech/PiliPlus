@@ -63,6 +63,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/reply_scheme_helper.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/subtitle_memory.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -822,7 +823,7 @@ class VideoDetailController extends GetxController
       videoType: videoType,
       onInit: () {
         videoState.value = true;
-        setSubtitle(vttSubtitlesIndex.value);
+        setSubtitle(vttSubtitlesIndex.value, remember: false);
       },
       width: firstVideo.width,
       height: firstVideo.height,
@@ -1100,6 +1101,9 @@ class VideoDetailController extends GetxController
   final RxList<Subtitle> subtitles = RxList<Subtitle>();
   final Map<int, SubtitleData> vttSubtitles = {};
   late final vttSubtitlesIndex = (-1).obs;
+
+  /// 按视频记忆字幕选择的键（分 P 用 cid 区分）
+  String get subtitleMemoryKey => '${bvid}_${cid.value}';
   Future<SubtitleData?> loadFileSubtitle({
     required String path,
     required String fileName,
@@ -1140,10 +1144,12 @@ class VideoDetailController extends GetxController
   }
 
   // 设定字幕轨道
-  Future<void> setSubtitle(int index) async {
+  /// [remember] 为 false 时不写入「本视频字幕记忆」（自动选择/初始化路径用）
+  Future<void> setSubtitle(int index, {bool remember = true}) async {
     if (index <= 0) {
       await plPlayerController.videoPlayerController?.setSubtitleTrack(.no());
       vttSubtitlesIndex.value = index;
+      if (remember) await SubtitleMemory.save(subtitleMemoryKey, null);
       return;
     }
 
@@ -1195,6 +1201,7 @@ class VideoDetailController extends GetxController
       SubtitleTrack(subUri, sub.lanDoc, sub.lan, uri: true),
     );
     vttSubtitlesIndex.value = index;
+    if (remember) await SubtitleMemory.save(subtitleMemoryKey, sub);
   }
 
   // interactive video
@@ -1296,6 +1303,13 @@ class VideoDetailController extends GetxController
 
   Future<void> _setSubtitle(List<Subtitle> sub) async {
     subtitles.value = sub;
+
+    // 这个视频上次手动选过的轨道优先，其次才看全局偏好
+    if (SubtitleMemory.indexOf(subtitleMemoryKey, sub) case final remembered?) {
+      await setSubtitle(remembered, remember: false);
+      return;
+    }
+
     final idx = switch (Pref.subtitlePreferenceV2) {
       .off => 0,
       .on => 1,
@@ -1307,7 +1321,7 @@ class VideoDetailController extends GetxController
             ? 1
             : 0,
     };
-    await setSubtitle(idx);
+    await setSubtitle(idx, remember: false);
   }
 
   void updateMediaListHistory(int aid) {

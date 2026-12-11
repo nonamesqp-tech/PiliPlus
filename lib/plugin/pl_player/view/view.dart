@@ -671,63 +671,55 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         },
       ),
 
-      /// 字幕
+      /// 字幕：右下角常驻开关，点开可选轨道（含 AI 字幕）
       BottomControlType.subtitle => Obx(
         () {
-          if (videoDetailController.subtitles.isNotEmpty) {
-            final val = videoDetailController.vttSubtitlesIndex.value;
-            return PopupMenuButton<int>(
-              tooltip: '字幕',
-              requestFocus: false,
-              initialValue: val,
-              color: Colors.black.withValues(alpha: 0.8),
-              itemBuilder: (context) {
-                return [
-                  PopupMenuItem<int>(
-                    value: 0,
-                    height: 35,
-                    onTap: () => videoDetailController.setSubtitle(0),
-                    child: const Text(
-                      "关闭字幕",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                  ...videoDetailController.subtitles.mapIndexed((i, e) {
-                    return PopupMenuItem<int>(
-                      value: i + 1,
-                      height: 35,
-                      onTap: () => videoDetailController.setSubtitle(i + 1),
-                      child: Text(
-                        e.lanDoc ?? e.lan,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const .new(color: Colors.white, fontSize: 13),
-                      ),
-                    );
-                  }),
-                ];
-              },
-              child: SizedBox(
-                width: widgetWidth,
-                height: 30,
-                child: val == 0
-                    ? const Icon(
-                        Icons.closed_caption_off_outlined,
-                        size: 22,
-                        color: Colors.white,
-                      )
-                    : const Icon(
-                        Icons.closed_caption_off_rounded,
-                        size: 22,
-                        color: Colors.white,
-                      ),
+          final val = videoDetailController.vttSubtitlesIndex.value;
+          final subs = videoDetailController.subtitles;
+          if (subs.isEmpty) {
+            return ComBtn(
+              width: widgetWidth,
+              height: 30,
+              tooltip: '当前视频没有可用字幕',
+              icon: const Icon(
+                Icons.closed_caption_disabled_outlined,
+                size: 22,
+                color: Colors.white38,
               ),
+              onTap: () => SmartDialog.showToast('当前视频没有可用字幕'),
             );
           }
-          return const SizedBox.shrink();
+          final bool enabled = val > 0 && val <= subs.length;
+          final String tip = enabled ? '字幕：${subs[val - 1].lanDoc}' : '字幕：关闭';
+          return PopupMenuButton<int>(
+            tooltip: tip,
+            requestFocus: false,
+            initialValue: enabled ? val : 0,
+            color: Colors.black.withValues(alpha: 0.8),
+            itemBuilder: (context) {
+              return <PopupMenuEntry<int>>[
+                _subtitleMenuItem(0, '关闭字幕', !enabled),
+                ...subs.mapIndexed(
+                  (i, e) => _subtitleMenuItem(
+                    i + 1,
+                    e.lanDoc ?? e.lan,
+                    enabled && val == i + 1,
+                  ),
+                ),
+              ];
+            },
+            child: SizedBox(
+              width: widgetWidth,
+              height: 30,
+              child: Icon(
+                enabled
+                    ? Icons.closed_caption_rounded
+                    : Icons.closed_caption_off_outlined,
+                size: 22,
+                color: Colors.white,
+              ),
+            ),
+          );
         },
       ),
 
@@ -894,6 +886,40 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   PlPlayerController get plPlayerController => widget.plPlayerController;
+
+  PopupMenuItem<int> _subtitleMenuItem(
+    int value,
+    String label,
+    bool selected,
+  ) {
+    return PopupMenuItem<int>(
+      value: value,
+      height: 38,
+      onTap: () => videoDetailController.setSubtitle(value),
+      child: Row(
+        children: [
+          Icon(
+            selected ? Icons.check_rounded : Icons.remove,
+            size: 16,
+            color: selected ? Colors.white : Colors.transparent,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   bool get isFullScreen => plPlayerController.isFullScreen.value;
 
