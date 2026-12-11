@@ -90,11 +90,22 @@ class VideoCardV extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         Card(
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF1E1F22)
+              : Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(8)),
+          ),
           child: InkWell(
             onTap: onPushDetail,
             onLongPress: onLongPress,
             onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-            borderRadius: const .all(.circular(12)),
+            borderRadius: const .all(.circular(8)),
             child: Column(
               crossAxisAlignment: .start,
               children: [
@@ -111,18 +122,65 @@ class VideoCardV extends StatelessWidget {
                             src: videoItem.cover,
                             width: maxWidth,
                             height: maxHeight,
-                            borderRadius: const .vertical(top: .circular(12)),
+                            borderRadius: const .vertical(top: .circular(8)),
                           ),
-                          if (videoItem.duration > 0)
-                            PBadge(
-                              bottom: 6,
-                              right: 7,
-                              size: .small,
-                              type: .gray,
-                              text: DurationUtils.formatDuration(
-                                videoItem.duration,
+                          // B站原生：封面底部压一层渐变，白色数据叠在左下
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: 36,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.black.withValues(alpha: 0.42),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
+                          ),
+                          Positioned(
+                            left: 7,
+                            right: 7,
+                            bottom: 6,
+                            child: Row(
+                              children: [
+                                StatWidget(
+                                  type: .play,
+                                  value: videoItem.stat.view,
+                                  color: Colors.white,
+                                  iconSize: 12,
+                                ),
+                                if (videoItem.goto != 'picture') ...[
+                                  const SizedBox(width: 7),
+                                  StatWidget(
+                                    type: .danmaku,
+                                    value: videoItem.stat.danmu,
+                                    color: Colors.white,
+                                    iconSize: 12,
+                                  ),
+                                ],
+                                const Spacer(),
+                                if (videoItem.duration > 0)
+                                  Text(
+                                    DurationUtils.formatDuration(
+                                      videoItem.duration,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      height: 1.2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ],
                       );
                     },
@@ -153,19 +211,25 @@ class VideoCardV extends StatelessWidget {
     final theme = Theme.of(context);
     return Expanded(
       child: Padding(
-        padding: const .fromLTRB(6, 5, 6, 5),
+        padding: const .fromLTRB(8, 7, 8, 6),
         child: Column(
           crossAxisAlignment: .start,
           children: [
-            Expanded(
+            // B站原生：标题固定预留两行高度，短标题也不会把底栏顶上去
+            SizedBox(
+              height: 40,
+              width: double.infinity,
               child: Text(
                 videoItem.title,
                 maxLines: 2,
                 overflow: .ellipsis,
-                style: const TextStyle(height: 1.38),
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.32,
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
             ),
-            videoStat(theme),
             Row(
               spacing: 2,
               children: [
@@ -198,6 +262,14 @@ class VideoCardV extends StatelessWidget {
                     isStack: false,
                     size: .small,
                     type: .secondary,
+                  ),
+                if (videoItem.goto == 'av')
+                  const PBadge(
+                    text: 'UP',
+                    isStack: false,
+                    size: .small,
+                    type: .line_secondary,
+                    fontSize: 9,
                   ),
                 Expanded(
                   flex: 1,

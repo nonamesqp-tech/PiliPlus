@@ -101,7 +101,7 @@ Widget _replyItemLayout({
 }) {
   final colorScheme = ColorScheme.of(context);
   Widget child = Padding(
-    padding: const EdgeInsets.fromLTRB(12, 14, 8, 5),
+    padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
     child: content,
   );
 
@@ -123,10 +123,11 @@ Widget _replyItemLayout({
       children: [
         child,
         Divider(
-          indent: 55,
-          endIndent: 15,
-          height: 0.3,
-          color: colorScheme.outline.withValues(alpha: 0.08),
+          indent: 12,
+          endIndent: 12,
+          height: 0.6,
+          thickness: 0.6,
+          color: colorScheme.outlineVariant,
         ),
       ],
     );
@@ -341,8 +342,8 @@ Widget _replySubReplyListLayout({
     padding: const EdgeInsets.only(left: 42, right: 4),
     child: Material(
       animationDuration: Duration.zero,
-      color: colorScheme.onInverseSurface,
-      borderRadius: const BorderRadius.all(Radius.circular(6)),
+      color: colorScheme.surfaceContainerHigh,
+      borderRadius: const BorderRadius.all(Radius.circular(4)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: items,
@@ -353,15 +354,15 @@ Widget _replySubReplyListLayout({
 
 (EdgeInsets, BorderRadius?) _subReplyDecoration(int index, int length) {
   if (length == 1) {
-    return const (.fromLTRB(8, 5, 8, 5), .all(.circular(6)));
+    return const (.fromLTRB(10, 8, 10, 8), .all(.circular(4)));
   }
   if (index == 0) {
-    return const (.fromLTRB(8, 8, 8, 4), .vertical(top: .circular(6)));
+    return const (.fromLTRB(10, 9, 10, 5), .vertical(top: .circular(4)));
   }
   if (index == length - 1) {
-    return const (.fromLTRB(8, 4, 8, 8), .vertical(bottom: .circular(6)));
+    return const (.fromLTRB(10, 5, 10, 9), .vertical(bottom: .circular(4)));
   }
-  return const (.fromLTRB(8, 4, 8, 4), null);
+  return const (.fromLTRB(10, 5, 10, 5), null);
 }
 
 Widget _morePanelLayout({
@@ -908,7 +909,7 @@ class ReplyItemGrpc extends StatelessWidget {
           style: TextStyle(
             height: 1.6,
             fontSize: 14,
-            color: colorScheme.onSurface.withValues(alpha: 0.85),
+            color: colorScheme.onSurface,
           ),
           overflow: TextOverflow.ellipsis,
           maxLines: 2,
@@ -916,7 +917,10 @@ class ReplyItemGrpc extends StatelessWidget {
             children: [
               TextSpan(
                 text: childReply.member.name,
-                style: TextStyle(color: colorScheme.primary),
+                style: TextStyle(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w500,
+                ),
                 recognizer: NoDeadlineTapGestureRecognizer()
                   ..onTap = () {
                     feedBack();
@@ -983,7 +987,7 @@ class ReplyItemGrpc extends StatelessWidget {
                 ),
               TextSpan(
                 text: '共${replyItem.count}条回复',
-                style: TextStyle(color: colorScheme.primary),
+                style: TextStyle(color: colorScheme.onSurfaceVariant),
               ),
             ],
           ),

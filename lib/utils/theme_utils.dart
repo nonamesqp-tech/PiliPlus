@@ -60,6 +60,14 @@ abstract final class ThemeUtils {
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      // B站原生：页面底色比卡片灰一档，卡片才是纯白
+      scaffoldBackgroundColor: isDark
+          ? const Color(0xFF121212)
+          : const Color(0xFFF4F4F6),
+      // 主页没有 Scaffold，底层画布色才是真正的页面底色
+      canvasColor: isDark
+          ? const Color(0xFF121212)
+          : const Color(0xFFF4F4F6),
       fontFamily: fontFamily,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
