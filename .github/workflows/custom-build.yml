@@ -51,14 +51,17 @@ jobs:
           channel: stable
           cache: true
 
-      - uses: android-actions/setup-android@v3
-
       - name: Android SDK 37
         run: |
+          SDKMGR=$(ls -d "$ANDROID_SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+          if [ -z "$SDKMGR" ]; then echo "::error::找不到 sdkmanager"; ls "$ANDROID_SDK_ROOT"; exit 1; fi
+          echo "$(dirname "$SDKMGR")" >> "$GITHUB_PATH"
+          export PATH="$(dirname "$SDKMGR"):$PATH"
+          echo "sdkmanager: $SDKMGR"
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
           ls "$ANDROID_SDK_ROOT/platforms"
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
 
       - name: 同步 README / Release 说明
         if: github.event_name == 'workflow_dispatch'
