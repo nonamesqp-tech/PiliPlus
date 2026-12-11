@@ -12,9 +12,19 @@
         "标题固定预留两行（15sp / 行高 1.32），UP 行带 `UP` 描边标签",
         "评论区楼中楼改用色块 + 圆角 4，正文与用户名提到全对比度，分隔线改成不透明"
       ],
-      "images": ["screenshots/theme-home.jpg", "screenshots/card-compare.jpg"],
-      "captions": ["主页：底部导航与卡片底色", "卡片结构：右为原生 B 站，左为本改版"],
-      "paths": ["lib/utils/theme_utils.dart", "lib/common/widgets/video_card/video_card_v.dart", "lib/pages/video/reply/widgets/reply_item_grpc.dart"]
+      "images": [
+        "screenshots/theme-home.jpg",
+        "screenshots/card-compare.jpg"
+      ],
+      "captions": [
+        "主页：底部导航与卡片底色",
+        "卡片结构：右为原生 B 站，左为本改版"
+      ],
+      "paths": [
+        "lib/utils/theme_utils.dart",
+        "lib/common/widgets/video_card/video_card_v.dart",
+        "lib/pages/video/reply/widgets/reply_item_grpc.dart"
+      ]
     },
     {
       "id": "eyecare",
@@ -25,9 +35,16 @@
         "**包含视频画面**——与浏览器油猴脚本默认排除 `<video>` 的做法不同，这里按「护眼」本意不排除",
         "改完立刻生效，不用重启"
       ],
-      "images": ["screenshots/eyecare.jpg"],
-      "captions": ["护眼模式 · 中"],
-      "paths": ["lib/main.dart", "lib/pages/setting/models/style_settings.dart"]
+      "images": [
+        "screenshots/eyecare.jpg"
+      ],
+      "captions": [
+        "护眼模式 · 中"
+      ],
+      "paths": [
+        "lib/main.dart",
+        "lib/pages/setting/models/style_settings.dart"
+      ]
     },
     {
       "id": "brightness",
@@ -38,9 +55,18 @@
         "只压暗本应用画面（含视频），**不改系统亮度**，拖到 100% 即跟随系统",
         "和播放器自带的亮度调节互不干扰（走颜色矩阵，不碰系统背光）"
       ],
-      "images": ["screenshots/brightness-100.jpg", "screenshots/brightness-40.jpg"],
-      "captions": ["100%（跟随系统）", "40%"],
-      "paths": ["lib/main.dart", "lib/pages/setting/widgets/slider_dialog.dart"]
+      "images": [
+        "screenshots/brightness-100.jpg",
+        "screenshots/brightness-40.jpg"
+      ],
+      "captions": [
+        "100%（跟随系统）",
+        "40%"
+      ],
+      "paths": [
+        "lib/main.dart",
+        "lib/pages/setting/widgets/slider_dialog.dart"
+      ]
     },
     {
       "id": "orb",
@@ -55,7 +81,10 @@
       ],
       "images": [],
       "captions": [],
-      "paths": ["lib/widgets/floating_orb/", "lib/main.dart"]
+      "paths": [
+        "lib/widgets/floating_orb/",
+        "lib/main.dart"
+      ]
     },
     {
       "id": "ai",
@@ -69,7 +98,11 @@
       ],
       "images": [],
       "captions": [],
-      "paths": ["lib/http/ai_custom.dart", "lib/services/ai_summary/", "lib/pages/setting/models/ai_settings.dart"]
+      "paths": [
+        "lib/http/ai_custom.dart",
+        "lib/services/ai_summary/",
+        "lib/pages/setting/models/ai_settings.dart"
+      ]
     },
     {
       "id": "webdav",
@@ -82,7 +115,29 @@
       ],
       "images": [],
       "captions": [],
-      "paths": ["lib/services/download/download_service.dart", "lib/services/download/remote_cache_proxy.dart"]
+      "paths": [
+        "lib/services/download/download_service.dart",
+        "lib/services/download/remote_cache_proxy.dart"
+      ]
+    },
+    {
+      "id": "subtitle",
+      "title": "播放器字幕开关与按视频记忆",
+      "summary": "控制栏右下角常驻字幕按钮，每个视频记住上次选的轨道（含 AI 字幕）",
+      "detail": [
+        "播放控制栏右侧常驻字幕按钮，图标区分开/关；本视频没有可用字幕时置灰并给出提示",
+        "弹出的轨道列表标出当前选择，AI 字幕带「（AI）」后缀",
+        "按视频记忆（分 P 用 cid 区分）：记忆存的是「语言 + 是否 AI」而不是下标，列表顺序变化或本次没下发 AI 字幕时自动回退到同语言轨道",
+        "记忆失效时回落到全局「字幕偏好」设置，原有默认逻辑不变",
+        "只有用户手动选过才写入记忆，自动选轨与初始化流程不会覆盖"
+      ],
+      "images": [],
+      "captions": [],
+      "paths": [
+        "lib/utils/subtitle_memory.dart",
+        "lib/pages/video/controller.dart",
+        "lib/plugin/pl_player/view/view.dart"
+      ]
     }
   ]
 }
