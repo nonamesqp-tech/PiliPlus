@@ -13,6 +13,7 @@ import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/download/remote_cache_proxy.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
@@ -33,6 +34,10 @@ import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/widgets/floating_orb/floating_orb.dart';
+import 'package:PiliPlus/widgets/floating_orb/orb_card.dart';
+import 'package:PiliPlus/widgets/floating_orb/orb_controller.dart';
+import 'package:PiliPlus/widgets/floating_orb/orb_history.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
@@ -74,6 +79,24 @@ Future<void> _initDownPath() async {
       downloadPath = defDownloadPath;
     }
   } else if (Platform.isAndroid) {
+    // 优先使用用户在「缓存设置」里自定义的下载缓存地址。
+    final customDownPath = Pref.downloadPath;
+    if (customDownPath != null && customDownPath.isNotEmpty) {
+      try {
+        final dir = Directory(customDownPath);
+        if (!dir.existsSync()) {
+          await dir.create(recursive: true);
+        }
+        downloadPath = customDownPath;
+        return;
+      } catch (e) {
+        // 自定义路径不可用，回退到默认并清除无效配置。
+        await GStorage.setting.delete(SettingBoxKey.downloadPath);
+        if (kDebugMode) {
+          debugPrint('custom download path error: $e');
+        }
+      }
+    }
     final externalStorageDirPath = (await getExternalStorageDirectory())?.path;
     downloadPath = externalStorageDirPath != null
         ? path.join(externalStorageDirPath, PathUtils.downloadDir)
@@ -111,7 +134,9 @@ void main() async {
   ]);
   Get
     ..lazyPut(AccountService.new)
-    ..lazyPut(DownloadService.new);
+    ..lazyPut(DownloadService.new)
+    ..put(RemoteCacheProxy());
+  await RemoteCacheProxy.I.start();
   HttpOverrides.global = _CustomHttpOverrides();
 
   if (PlatformUtils.isMobile) {
@@ -349,13 +374,94 @@ class MyApp extends StatelessWidget {
         child: child!,
       );
     }
+    final Widget result;
     if (PlatformUtils.isDesktop) {
-      return BackDetector(
+      result = BackDetector(
         onBack: _onBack,
         child: child,
       );
+    } else {
+      result = child;
     }
-    return child;
+    // 应用内悬浮球：注册控制器（幂等），浮在护眼/亮度 ColorFiltered 之上
+    if (!Get.isRegistered<OrbController>()) {
+      Get.put(OrbController(), permanent: true);
+    }
+    return Stack(
+      children: [
+        ValueListenableBuilder<int>(
+          valueListenable: eyeCareNotifier,
+          child: result,
+          builder: (context, level, child) {
+            return ValueListenableBuilder<double>(
+              valueListenable: brightnessNotifier,
+              child: child,
+              builder: (context, brightness, child) {
+                final dim = brightness.clamp(0.2, 1.0);
+                if (level <= 0 && dim >= 0.999) return child!;
+                return ColorFiltered(
+                  colorFilter: ColorFilter.matrix(_screenMatrix(level, dim)),
+                  child: child!,
+                );
+              },
+            );
+          },
+        ),
+        Obx(
+          () => OrbController.to.orbVisible.value
+              ? const FloatingOrb()
+              : const SizedBox.shrink(),
+        ),
+        Obx(
+          () => OrbController.to.orbVisible.value
+              ? const OrbCard()
+              : const SizedBox.shrink(),
+        ),
+        // AI 历史总结覆盖层（不依赖 Navigator）
+        Obx(
+          () => OrbController.to.historyExpanded.value
+              ? const OrbHistoryOverlay()
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  /// App 亮度，1.0=跟随系统，0.2=最暗
+  static final ValueNotifier<double> brightnessNotifier = ValueNotifier<double>(
+    Pref.appBrightness,
+  );
+
+  /// 把护眼暖色与 App 亮度合成一个颜色矩阵
+  static List<double> _screenMatrix(int level, double dim) {
+    if (level <= 0) {
+      return <double>[
+        dim, 0, 0, 0, 0,
+        0, dim, 0, 0, 0,
+        0, 0, dim, 0, 0,
+        0, 0, 0, 1, 0,
+      ];
+    }
+    final m = _eyeCareMatrix(level);
+    m[0] = m[0] * dim;
+    m[6] = m[6] * dim;
+    m[12] = m[12] * dim;
+    return m;
+  }
+
+  /// 护眼模式强度，0=关闭 1=弱 2=中 3=强
+  static final ValueNotifier<int> eyeCareNotifier = ValueNotifier<int>(
+    Pref.eyeCareLevel,
+  );
+
+  /// 逐级降低蓝光并轻微压暗，效果接近「护眼模式」类油猴脚本
+  static List<double> _eyeCareMatrix(int level) {
+    final m = switch (level.clamp(1, 3)) {
+      1 => const [0.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.97, 0.0, 0.0, 0.0, 0.0, 0.0, 0.88, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+      2 => const [0.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.94, 0.0, 0.0, 0.0, 0.0, 0.0, 0.79, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+      _ => const [0.96, 0.0, 0.0, 0.0, 0.0, 0.0, 0.90, 0.0, 0.0, 0.0, 0.0, 0.0, 0.68, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    };
+    return List<double>.from(m);
   }
 
   /// from [DynamicColorBuilderState.initPlatformState]
