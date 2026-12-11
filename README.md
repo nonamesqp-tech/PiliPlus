@@ -1,3 +1,9 @@
+> **这是个人改版（custom build），基线 2.2.1。**
+> 新增：界面贴近 B 站原生配色与卡片、护眼模式、App 亮度、悬浮球工作台（应用内静音 / AI 视频总结 / 历史搜索）、
+> AI 总结可接任意 OpenAI 兼容接口、离线缓存支持 WebDAV 远程播放。
+> 改了什么 / 怎么编 / 怎么装 → **[CUSTOM.md](CUSTOM.md)**；成品 APK → **[Releases](../../releases)**。
+> 原版请前往上游 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)。
+
 <div align="center">
     <img width="200" height="200" src="assets/images/logo/logo.png">
 </div>
