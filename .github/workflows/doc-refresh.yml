@@ -1,0 +1,41 @@
+# 每周一北京时间 09:00：让 Copilot 编码代理（GitHub 云端主机）检查文档与上游变更，
+# 需要的话直接改 README / docs/ 并开 PR。构建与发布仍由 custom-build.yml 负责。
+name: Doc refresh (Copilot)
+
+on:
+  schedule:
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  request:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 让 Copilot 过一遍文档
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          UP=$(git ls-remote --tags --refs https://github.com/bggRGjQaUbCoE/PiliPlus.git '2.*' \
+               | awk -F/ '{print $NF}' | sort -V | tail -1)
+          BODY=$(cat <<EOF
+请做一轮文档体检（不需要改代码逻辑）：
+
+1. 读 \`docs/upstream-base.txt\` 与上面的上游最新 tag **${UP}**，如果本仓库不是最新，
+   在 issue 里列出上游自那以来的主要变化（分类：新增/修复/影响我们补丁的改动）。
+2. 检查 \`docs/features.json\` 是否漏了仓库里已实现的功能（看 \`lib/\` 与 \`CUSTOM.md\`），
+   有遗漏就补上，然后跑 \`python3 scripts/gen_readme.py\` 重新生成 README 特性段落与
+   \`docs/release-notes.md\`，不要手改生成区。
+3. 检查 \`CUSTOM.md\` 的构建说明是否仍准确（Flutter 版本、必需补丁、\`third_party/\` 依赖）。
+4. 有改动就开一个 PR，标题 \`docs: 文档体检 $(date +%F)\`；没改动就在 issue 里回一句"无需改动"。
+
+约束见 \`.github/copilot-instructions.md\`。
+EOF
+)
+          gh issue create --title "文档体检（上游 ${UP}）" --body "$BODY" --assignee copilot 2>/dev/null \
+            || gh issue create --title "文档体检（上游 ${UP}）" --body "$BODY"
