@@ -52,6 +52,7 @@ import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/download/remote_cache_proxy.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/extension/nested_scroll_ext.dart';
@@ -66,8 +67,9 @@ import 'package:PiliPlus/utils/subtitle_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
+import 'package:PiliPlus/widgets/floating_orb/orb_controller.dart';
 import 'package:collection/collection.dart';
-import 'package:dio/dio.dart' show Options;
+import 'package:dio/dio.dart' show Dio, Options;
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
     show ExtendedNestedScrollViewState;
 import 'package:flutter/foundation.dart' show kDebugMode, compute;
@@ -418,6 +420,21 @@ class VideoDetailController extends GetxController
     cover = RxString(args['cover'] ?? '');
     isVertical = RxBool(args['isVertical'] ?? false);
 
+    // 同步当前视频信息给应用内悬浮球（AI 视频总结用），失败不影响播放页
+    try {
+      if (Get.isRegistered<OrbController>() &&
+          bvid.isNotEmpty &&
+          args['cid'] != null) {
+        OrbController.to.setCurrentVideo(
+          bvid: bvid,
+          cid: cid.value,
+          heroTag: heroTag,
+          upMid: args['mid'] is int ? args['mid'] as int : null,
+          title: args['title'] as String?,
+        );
+      }
+    } catch (_) {}
+
     sourceType = args['sourceType'] ?? SourceType.normal;
     isFileSource = sourceType == SourceType.file;
     isPlayAll = sourceType != SourceType.normal && !isFileSource;
@@ -762,17 +779,34 @@ class VideoDetailController extends GetxController
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
     await plPlayerController.setDataSource(
-      isFileSource
-          ? FileSource(
-              dir: args['dirPath'],
-              typeTag: entry.typeTag!,
-              isMp4: entry.mediaType == 1,
-              hasDashAudio: entry.hasDashAudio,
+      isFileSource && entry.isRemote
+          ? NetworkSource(
+              videoSource: RemoteCacheProxy.I.urlFor(
+                entry.entryDirPath,
+                typeTag: entry.typeTag,
+                file: entry.mediaType == 1
+                    ? PathUtils.videoNameType1
+                    : PathUtils.videoNameType2,
+              ),
+              audioSource: entry.mediaType == 1 || !entry.hasDashAudio
+                  ? null
+                  : RemoteCacheProxy.I.urlFor(
+                      entry.entryDirPath,
+                      typeTag: entry.typeTag,
+                      file: PathUtils.audioNameType2,
+                    ),
             )
-          : NetworkSource(
-              videoSource: videoUrl!,
-              audioSource: audioUrl,
-            ),
+          : isFileSource
+              ? FileSource(
+                  dir: args['dirPath'],
+                  typeTag: entry.typeTag!,
+                  isMp4: entry.mediaType == 1,
+                  hasDashAudio: entry.hasDashAudio,
+                )
+              : NetworkSource(
+                  videoSource: videoUrl!,
+                  audioSource: audioUrl,
+                ),
       seekTo: seek,
       duration: data.timeLength == null
           ? null
@@ -1069,19 +1103,28 @@ class VideoDetailController extends GetxController
   Future<SubtitleData?> loadFileSubtitle({
     required String path,
     required String fileName,
+    bool remote = false,
   }) async {
     SubtitleData? data;
     final length = subtitles.length;
     if (SubtitleUtils.isJson(fileName)) {
-      final file = File(path);
-      final stream = file.openRead().transform(utf8.decoder);
-      final buffer = StringBuffer();
-      await for (final chunk in stream) {
-        if (isClosed) return null;
-        buffer.write(chunk);
+      late final String rawSub;
+      if (remote) {
+        // 远程缓存的字幕：path 是本地代理 URL，用 Dio 拉取文本。
+        final resp = await Dio().get<String>(path);
+        rawSub = resp.data ?? '';
+      } else {
+        final file = File(path);
+        final stream = file.openRead().transform(utf8.decoder);
+        final buffer = StringBuffer();
+        await for (final chunk in stream) {
+          if (isClosed) return null;
+          buffer.write(chunk);
+        }
+        rawSub = buffer.toString();
       }
       if (isClosed) return null;
-      String sub = buffer.toString();
+      String sub = rawSub;
       sub = await compute<List, String>(
         SubtitleUtils.json2Vtt,
         jsonDecode(sub)['body'],
@@ -1108,10 +1151,23 @@ class VideoDetailController extends GetxController
     if (subtitle == null) {
       final rawSub = subtitles[index - 1];
       if (rawSub is LocalSubtitle) {
-        subtitle = await loadFileSubtitle(
-          path: rawSub.path,
-          fileName: PathUtils.subtitleExt,
-        );
+        if (entry.isRemote) {
+          final subName = '${rawSub.id}${PathUtils.subtitleExt}';
+          subtitle = await loadFileSubtitle(
+            path: RemoteCacheProxy.I.urlFor(
+              entry.entryDirPath,
+              typeTag: PathUtils.subtitleDir,
+              file: subName,
+            ),
+            fileName: PathUtils.subtitleExt,
+            remote: true,
+          );
+        } else {
+          subtitle = await loadFileSubtitle(
+            path: rawSub.path,
+            fileName: PathUtils.subtitleExt,
+          );
+        }
       } else {
         final result = await VideoHttp.getSubtitles(
           subtitles[index - 1].subtitleUrl!,

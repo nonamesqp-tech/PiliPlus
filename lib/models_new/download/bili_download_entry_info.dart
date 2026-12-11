@@ -60,6 +60,9 @@ class BiliDownloadEntryInfo with MultiSelectData {
   late String entryDirPath;
   late DownloadStatus status = .wait;
 
+  /// WebDAV 远程缓存条目：播放时走本地代理的 NetworkSource。
+  bool isRemote = false;
+
   int get cid => source?.cid ?? pageData!.cid;
 
   String get pageId => seasonId ?? avid.toString();
