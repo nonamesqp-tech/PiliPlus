@@ -60,7 +60,8 @@ dependencies:
   canvas_danmaku:
     git:
       url: https://github.com/bggRGjQaUbCoE/canvas_danmaku.git
-      ref: main
+      # main 分支已前进，新版本去掉了 DanmakuScreen 的 size 参数，钉回可用提交
+      ref: 4704a2277cb0e4ec5b33b0fda5dc60a816e7df4f
   catcher_2:
     git:
       url: https://github.com/My-Responsitories/catcher_2.git
@@ -86,7 +87,8 @@ dependencies:
   extended_nested_scroll_view:
     git:
       url: https://github.com/bggRGjQaUbCoE/extended_nested_scroll_view.git
-      ref: dev
+      # dev 分支已前进，新版本去掉了 OnDrag 类型，钉回可用提交
+      ref: 25230fe1d0bfcf34a368c6570070604069452a96
   ffi: ^2.2.0
   file_picker: ^13.1.0
   fixnum: ^1.1.1

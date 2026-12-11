@@ -82,14 +82,10 @@ jobs:
 
       - name: 解析依赖
         run: |
-          # 必须用仓库里这份 pubspec.lock：其中的 git 依赖（canvas_danmaku、
-          # extended_nested_scroll_view 等）锁在带 OnDrag / size 等接口的特定 commit 上，
-          # 删掉 lock 重新解析会拿到不兼容的新版本，报
-          # "'OnDrag' isn't a type" 和 "No named parameter with the name 'size'"。
+          # 上游 pubspec.lock 把 media_kit 一族钉在远端已不可达的 commit 上，
+          # 只能重新解析；易漂移的两个 git 依赖已在 pubspec.yaml 里钉死提交。
+          rm -f pubspec.lock
           flutter pub get
-          echo "--- 关键 git 依赖 ---"
-          grep -A2 -E '^  (canvas_danmaku|extended_nested_scroll_view|media_kit):' pubspec.lock | head -20
-
       - name: 给 material_ui 打补丁
         run: bash scripts/apply-material-patches.sh "$GITHUB_WORKSPACE"
 
