@@ -170,6 +170,13 @@ class OrbController extends GetxController {
     } catch (_) {}
   }
 
+  /// 从设置库重新载入（WebDAV 恢复设置后调用，让面板立刻反映新值）。
+  void refreshFromStorage() {
+    orbVisible.value = Pref.orbEnabled;
+    _loadHistory();
+    _loadPosition();
+  }
+
   /// 读取历史：逐条容错，单条坏数据不再拖垮整个列表。
   void _loadHistory() {
     final list = <OrbResultCard>[];

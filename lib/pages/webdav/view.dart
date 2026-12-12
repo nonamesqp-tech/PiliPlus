@@ -118,6 +118,21 @@ class _WebDavSettingPageState extends State<WebDavSettingPage> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    '恢复前会自动把当前设置存一份到本机，出问题可回滚。',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                TextButton(
+                  onPressed: WebDav().rollbackLocal,
+                  child: const Text('回滚'),
+                ),
+              ],
+            ),
           ],
         ),
       ),
