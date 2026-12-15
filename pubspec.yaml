@@ -52,11 +52,10 @@ dependencies:
       ref: dev
   battery_plus: ^7.0.0
   brotli: ^0.6.0
+  # 上游 fork 的 develop 分支后来又删掉了 CachedImage 的 memCacheWidth/memCacheHeight，
+  # 2.2.1 的几十处调用都会编译失败；把能用的 08530dd 内联到 third_party 走路径依赖。
   cached_network_image_ce:
-    git:
-      url: https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git
-      path: cached_network_image
-      ref: develop
+    path: third_party/flutter_cached_network_image_ce/cached_network_image
   # 上游 fork 的提交已被 force-push 掉（not our ref），main 头又删了 DanmakuScreen.size
   # 与 ContentItem.extra，故把能编译的版本内联到 third_party 走路径依赖。
   canvas_danmaku:
@@ -179,6 +178,9 @@ dependencies:
   window_manager: ^0.6.0
 
 dependency_overrides:
+  # audio_service（git 版）把它声明成 git 依赖，不 override 会与上面的 path 依赖冲突。
+  cached_network_image_ce:
+    path: third_party/flutter_cached_network_image_ce/cached_network_image
   flutter_inappwebview_android:
     git:
       url: https://github.com/bggRGjQaUbCoE/flutter_inappwebview.git
