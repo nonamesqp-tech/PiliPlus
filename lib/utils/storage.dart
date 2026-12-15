@@ -90,9 +90,42 @@ abstract final class GStorage {
   static Future<List<void>> importAllJsonSettings(
     Map<String, dynamic> map,
   ) {
+    final dynamic backupSetting = map[setting.name];
+    final dynamic backupVideo = map[video.name];
+
+    // 备份文件可能来自旧版本，或者来自一次更早的备份：里面没有的键不能随着
+    // clear() 一起抹掉，否则新版本才有的设置（AI 配置、悬浮球、护眼、亮度…）
+    // 会在「恢复」之后整块消失。这里按「备份为准、备份缺的键保留本机」合并。
+    final keepSetting = <dynamic, dynamic>{};
+    final keepVideo = <dynamic, dynamic>{};
+    if (backupSetting is Map) {
+      setting.toMap().forEach((key, value) {
+        if (!backupSetting.containsKey(key)) keepSetting[key] = value;
+      });
+    }
+    if (backupVideo is Map) {
+      video.toMap().forEach((key, value) {
+        if (!backupVideo.containsKey(key)) keepVideo[key] = value;
+      });
+    }
+
     return Future.wait([
-      setting.clear().then((_) => setting.putAll(map[setting.name])),
-      video.clear().then((_) => video.putAll(map[video.name])),
+      setting.clear().then((_) async {
+        if (backupSetting is Map) {
+          await setting.putAll(backupSetting);
+        }
+        if (keepSetting.isNotEmpty) {
+          await setting.putAll(keepSetting);
+        }
+      }),
+      video.clear().then((_) async {
+        if (backupVideo is Map) {
+          await video.putAll(backupVideo);
+        }
+        if (keepVideo.isNotEmpty) {
+          await video.putAll(keepVideo);
+        }
+      }),
     ]);
   }
 

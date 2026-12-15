@@ -224,9 +224,10 @@ class WebDav {
 
     _applyLive();
 
+    final int kept = appliedSetting - counts.setting;
     SmartDialog.showToast(
       '恢复成功：$appliedSetting 项设置 / $appliedVideo 项视频设置已写入并即时应用'
-      '${appliedSetting > 0 && counts.setting != appliedSetting ? '（含 ${appliedSetting - counts.setting} 项本机原有设置）' : ''}',
+      '${kept > 0 ? '（另保留 $kept 项备份里没有的本机设置）' : ''}',
     );
   }
 
