@@ -93,8 +93,8 @@ flutter build apk --release --target-platform android-arm64
   代价是 media_kit 会解析到较新的版本。
 - 用国内镜像时（`PUB_HOSTED_URL=https://pub.flutter-io.cn`），补丁要打在
   `~/.pub-cache/hosted/pub.flutter-io.cn/material_ui-1.11.1`，不是 `pub.dev` 那份。
-- `third_party/` 里内联了三个上游 fork 的 git 依赖（`canvas_danmaku`、`extended_nested_scroll_view`、
-  `flutter_cached_network_image_ce`）：连 `develop`/`main` 分支头都会改接口（删 `DanmakuScreen.size`、
+- `third_party/` 里内联了四个上游 fork 的 git 依赖（`canvas_danmaku`、`extended_nested_scroll_view`、
+  `flutter_cached_network_image_ce`、`octo_image`）：连 `develop`/`main` 分支头都会改接口（删 `DanmakuScreen.size`、
   `OnDrag`、`CachedImage.memCacheWidth` 等），或者提交被 force-push 掉。改回 git 依赖会导致编译失败；
   `flutter_cached_network_image_ce` 还要在 `dependency_overrides` 里再写一遍（`audio_service` 也依赖它）。
 

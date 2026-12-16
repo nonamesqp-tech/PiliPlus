@@ -181,6 +181,10 @@ dependency_overrides:
   # audio_service（git 版）把它声明成 git 依赖，不 override 会与上面的 path 依赖冲突。
   cached_network_image_ce:
     path: third_party/flutter_cached_network_image_ce/cached_network_image
+  # octo_image 的 git dev 头也删了 OctoProgressIndicatorBuilder / progressIndicatorBuilder，
+  # 与内联的 cached_network_image_ce 08530dd 不兼容，内联配对版本。
+  octo_image:
+    path: third_party/octo_image
   flutter_inappwebview_android:
     git:
       url: https://github.com/bggRGjQaUbCoE/flutter_inappwebview.git
