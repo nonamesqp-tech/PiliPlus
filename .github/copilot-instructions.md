@@ -28,10 +28,12 @@
    `bash scripts/apply-material-patches.sh`（脚本会从 `.dart_tool/package_config.json` 里找真实目录，
    国内镜像时目录是 `~/.pub-cache/hosted/pub.flutter-io.cn/material_ui-1.11.1`）。
 4. 上游 `pubspec.lock` 里若干 git 依赖指向的提交已被 force-push（`not our ref`），
-   所以 CI 会 `rm -f pubspec.lock` 后重新解析；**易漂移的两个依赖已在 `pubspec.yaml` 钉死提交**，
-   不要把它们改回 `main` / `dev` 分支：
-   - `canvas_danmaku` → `d4ae1a17ea012332cb5d45199a12a1b633674e93`（新版本删了 `DanmakuScreen.size`）
-   - `extended_nested_scroll_view` → `c90cbf478442dd87a2b1d44706e051a94d0f949d`（新版本删了 `OnDrag`）
+   所以 CI 会 `rm -f pubspec.lock` 后重新解析；**易漂移的四个上游 fork 依赖已全部内联到 `third_party/`**，
+   不要把它们改回远端 git 依赖：
+   - `canvas_danmaku`（上游新版删了 `DanmakuScreen.size`）
+   - `extended_nested_scroll_view`（上游新版删了 `OnDrag`）
+   - `flutter_cached_network_image_ce`（上游新版删了 `memCacheWidth`，且需保留 `dependency_overrides`）
+   - `octo_image`（上游新版删了 `OctoProgressIndicatorBuilder`）
 
 ## 跟随上游（rebase）时怎么做
 

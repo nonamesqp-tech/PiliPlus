@@ -35,6 +35,8 @@ abstract final class SubtitleMemory {
   /// 记录选择；[sub] 为 null 表示关闭字幕。
   static Future<void> save(String videoKey, Subtitle? sub) async {
     final map = Map<dynamic, dynamic>.from(_all);
+    // 先删再插，把最近访问的视频移到队尾，保证超限时按 LRU 淘汰最久未用项。
+    map.remove(videoKey);
     map[videoKey] = sub == null
         ? <String, dynamic>{'off': true}
         : <String, dynamic>{'lan': sub.lan, 'ai': sub.isAi};

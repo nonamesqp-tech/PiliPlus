@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert' show base64Url, utf8;
 import 'dart:io' show ContentType, HttpHeaders, HttpRequest, HttpServer, InternetAddress;
 
-import 'package:dio/dio.dart' show Options, Response, ResponseType;
+import 'package:dio/dio.dart' show CancelToken, Options, Response, ResponseType;
 import 'package:get/get.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:webdav_client/webdav_client.dart' as webdav;
@@ -12,13 +12,36 @@ import 'package:webdav_client/webdav_client.dart' as webdav;
 class RemoteCacheProxy extends GetxService {
   static RemoteCacheProxy get I => Get.find<RemoteCacheProxy>();
 
-  late HttpServer _server;
+  HttpServer? _server;
+  webdav.Client? _webdavClient;
+  (String, String, String)? _clientCreds;
 
-  String get baseUrl => 'http://127.0.0.1:${_server.port}';
+  String get baseUrl => 'http://127.0.0.1:${_server!.port}';
 
   Future<void> start() async {
     _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    _server.listen(_handleRequest);
+    _server!.listen(_handleRequest);
+  }
+
+  /// 复用 WebDAV 客户端以共享底层连接池；凭据或地址变化时再重建。
+  webdav.Client _getClient() {
+    final creds = (
+      Pref.cacheRemoteUri,
+      Pref.cacheRemoteUsername,
+      Pref.cacheRemotePassword,
+    );
+    if (_webdavClient != null && _clientCreds == creds) {
+      return _webdavClient!;
+    }
+    _webdavClient?.c.close();
+    final client = webdav.newClient(
+      creds.$1,
+      user: creds.$2,
+      password: creds.$3,
+    );
+    _webdavClient = client;
+    _clientCreds = creds;
+    return client;
   }
 
   /// 生成可播放 URL。remoteEntryDirPath 是 WebDAV 上 entry 目录的绝对路径；
@@ -46,8 +69,8 @@ class RemoteCacheProxy extends GetxService {
       request.response
         ..statusCode = 405
         ..headers.set(HttpHeaders.allowHeader, 'GET, HEAD')
-        ..write('Method Not Allowed')
-        ..close();
+        ..write('Method Not Allowed');
+      await request.response.close();
       return;
     }
 
@@ -56,12 +79,26 @@ class RemoteCacheProxy extends GetxService {
     if (segments.length < 2 || segments[0] != 'r' || segments[1].isEmpty) {
       response
         ..statusCode = 404
-        ..write('Not Found')
-        ..close();
+        ..write('Not Found');
+      await response.close();
       return;
     }
 
+    final cancelToken = CancelToken();
+    // 播放器拖动进度条会主动断开旧连接，及时取消上游请求避免占用带宽与连接。
+    unawaited(
+      response.done.then(
+        (_) {
+          if (!cancelToken.isCancelled) cancelToken.cancel('client closed');
+        },
+        onError: (_) {
+          if (!cancelToken.isCancelled) cancelToken.cancel('client error');
+        },
+      ),
+    );
+
     Response<dynamic>? resp;
+    var headersSent = false;
     try {
       final remoteDirPath = utf8.decode(base64Url.decode(segments[1]));
       final relative = segments.sublist(2);
@@ -76,27 +113,28 @@ class RemoteCacheProxy extends GetxService {
       }
       if (fullRemotePath.isEmpty) fullRemotePath = '/';
 
-      final client = webdav.newClient(
-        Pref.cacheRemoteUri,
-        user: Pref.cacheRemoteUsername,
-        password: Pref.cacheRemotePassword,
-      );
+      final client = _getClient();
       final range = request.headers.value(HttpHeaders.rangeHeader);
       resp = await client.c.req<dynamic>(
         client,
-        'GET',
+        method,
         fullRemotePath,
+        cancelToken: cancelToken,
         optionsHandler: (Options o) {
           o.headers ??= <String, dynamic>{};
           if (range != null) {
             o.headers![HttpHeaders.rangeHeader] = range;
           }
-          o.responseType = ResponseType.stream;
+          if (method == 'GET') {
+            o.responseType = ResponseType.stream;
+          }
         },
       );
 
       final status = resp.statusCode;
       if (status != null && status >= 400) {
+        if (!cancelToken.isCancelled) cancelToken.cancel('upstream $status');
+        headersSent = true;
         response.statusCode = status;
         response.headers.contentType = ContentType.text;
         response.write('WebDAV responded $status');
@@ -134,6 +172,7 @@ class RemoteCacheProxy extends GetxService {
       response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
 
       if (method == 'HEAD') {
+        headersSent = true;
         await response.close();
         return;
       }
@@ -151,19 +190,29 @@ class RemoteCacheProxy extends GetxService {
           throw const FormatException('unexpected body');
         }
       }
+      headersSent = true;
       await response.addStream(stream);
-    } catch (e) {
-      final statusCode = resp?.statusCode;
-      response.statusCode = statusCode == 404 ? 404 : 502;
-      response.headers.contentType = ContentType.text;
-      response.write('Proxy error: $e');
       await response.close();
+    } catch (e) {
+      if (!cancelToken.isCancelled) cancelToken.cancel('proxy error');
+      if (!headersSent) {
+        final statusCode = resp?.statusCode;
+        response.statusCode = statusCode == 404 ? 404 : 502;
+        response.headers.contentType = ContentType.text;
+        response.write('Proxy error: $e');
+      }
+      try {
+        await response.close();
+      } catch (_) {}
     }
   }
 
   @override
   void onClose() {
-    _server.close(force: true);
+    _webdavClient?.c.close(force: true);
+    _webdavClient = null;
+    _clientCreds = null;
+    _server?.close(force: true);
     super.onClose();
   }
 }

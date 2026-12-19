@@ -10,8 +10,12 @@ class AiCustomClient {
   /// 发起一次 chat 请求，返回 assistant 的纯文本内容。
   ///
   /// 超时 60 秒；非 2xx 或响应结构异常时抛出可读的 [Exception]。
-  static Future<String> chat(String system, String user) async {
-    final baseUrl = Pref.aiApiBaseUrl.trim();
+  static Future<String> chat(
+    String system,
+    String user, {
+    CancelToken? cancelToken,
+  }) async {
+    final baseUrl = _normalizeBaseUrl(Pref.aiApiBaseUrl);
     final apiKey = Pref.aiApiKey.trim();
     final model = Pref.aiModel.trim();
 
@@ -20,6 +24,9 @@ class AiCustomClient {
     }
     if (apiKey.isEmpty) {
       throw Exception('自定义 AI：API Key 未配置');
+    }
+    if (model.isEmpty) {
+      throw Exception('自定义 AI：模型名未配置');
     }
 
     final uri = Uri.parse('$baseUrl/chat/completions');
@@ -38,6 +45,7 @@ class AiCustomClient {
     try {
       final resp = await dio.postUri(
         uri,
+        cancelToken: cancelToken,
         data: {
           'model': model,
           'messages': [
@@ -89,7 +97,7 @@ class AiCustomClient {
   /// 未配置 Base URL / API Key、非 2xx 或响应结构异常时抛出可读的 [Exception]。
   /// 列表为空时正常返回空列表，由 UI 决定是否回退到手动输入。
   static Future<List<String>> fetchModels() async {
-    var baseUrl = Pref.aiApiBaseUrl.trim();
+    final baseUrl = _normalizeBaseUrl(Pref.aiApiBaseUrl);
     final apiKey = Pref.aiApiKey.trim();
 
     if (baseUrl.isEmpty) {
@@ -97,9 +105,6 @@ class AiCustomClient {
     }
     if (apiKey.isEmpty) {
       throw Exception('自定义 AI：API Key 未配置');
-    }
-    while (baseUrl.endsWith('/')) {
-      baseUrl = baseUrl.substring(0, baseUrl.length - 1);
     }
 
     final uri = Uri.parse('$baseUrl/models');
@@ -150,6 +155,14 @@ class AiCustomClient {
     } finally {
       dio.close();
     }
+  }
+
+  static String _normalizeBaseUrl(String raw) {
+    var url = raw.trim();
+    while (url.endsWith('/')) {
+      url = url.substring(0, url.length - 1);
+    }
+    return url;
   }
 
   /// 把响应体压成一行短文本，避免异常信息过长。
