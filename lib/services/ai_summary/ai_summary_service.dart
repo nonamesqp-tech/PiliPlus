@@ -1,8 +1,8 @@
 import 'package:PiliPlus/http/ai_custom.dart';
+import 'package:PiliPlus/http/init.dart' show Request;
 import 'package:PiliPlus/http/loading_state.dart'
     show Error, LoadingState, Success;
 import 'package:PiliPlus/http/video.dart' show VideoHttp;
-import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/data.dart'
     show AiConclusionData;
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/outline.dart'
@@ -10,15 +10,19 @@ import 'package:PiliPlus/models_new/video/video_ai_conclusion/outline.dart'
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/part_outline.dart'
     show PartOutline;
 import 'package:PiliPlus/services/ai_summary/ai_summary_model.dart';
+import 'package:PiliPlus/utils/extension/string_ext.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 
 /// AI 视频总结服务。
 ///
 /// 两种模式（由 `Pref.aiSummarySource` 决定，controller 传入）：
 ///   'bili'   —— 默认：拉取 B 站官方 AI 结论原样展示；
 ///              B 站不支持该视频时自动改用自定义 AI 总结。
-///   'custom' —— 总是用自定义 AI 总结（素材优先用 B 站结论，没有则用标题+简介）；
+///   'custom' —— 总是用自定义 AI 总结（素材优先用 B 站结论，其次视频字幕，最后标题+简介）；
 ///              自定义失败时降级回 B 站原始结论。
 class AiSummaryService {
+  static const int _maxTranscriptChars = 12000;
+
   /// 生成一次视频总结，全过程通过 [onProgress] 汇报阶段与进度（0.0 ~ 1.0）。
   ///
   /// [mode]：'bili'（默认）或 'custom'；[videoTitle] 用于自定义 AI 素材兜底。
@@ -98,6 +102,7 @@ class AiSummaryService {
         onProgress('B站不支持，改用自定义 AI 总结…', 0.8);
         final customText = await _customSummarize(
           bvid: bvid,
+          cid: cid,
           videoTitle: videoTitle,
           biliSummary: biliSummary,
           biliOutline: biliOutline,
@@ -128,6 +133,7 @@ class AiSummaryService {
       try {
         final customText = await _customSummarize(
           bvid: bvid,
+          cid: cid,
           videoTitle: videoTitle,
           biliSummary: biliSummary,
           biliOutline: biliOutline,
@@ -160,9 +166,10 @@ class AiSummaryService {
     }
   }
 
-  /// 调用自定义 AI 生成总结。素材优先用 B 站结论；没有则拉视频标题+简介。
+  /// 调用自定义 AI 生成总结。素材优先级：B 站结论 > 视频字幕 > 标题+简介。
   static Future<String> _customSummarize({
     required String bvid,
+    required int cid,
     String? videoTitle,
     required String biliSummary,
     required List<AiOutlineItem> biliOutline,
@@ -181,31 +188,101 @@ class AiSummaryService {
         material.writeln('$ts${item.title}：${item.content}');
       }
     } else {
-      // B 站没有结论：用视频标题+简介兜底。
+      // B 站没有结论：优先拉视频字幕轨，拿不到再退回标题+简介。
+      final transcript = await _fetchSubtitleTranscript(bvid: bvid, cid: cid);
       String title = videoTitle ?? '';
       String desc = '';
-      try {
-        final introState = await VideoHttp.videoIntro(bvid: bvid);
-        final intro = switch (introState) {
-          Success(:final response) => response,
-          _ => null,
-        };
-        if (intro != null) {
-          title = intro.title ?? title;
-          desc = intro.desc ?? '';
-        }
-      } catch (_) {}
-      if (title.isEmpty && desc.isEmpty) {
-        throw Exception('没有可用的总结素材');
+      if (transcript.isEmpty || title.isEmpty) {
+        try {
+          final introState = await VideoHttp.videoIntro(bvid: bvid);
+          final intro = switch (introState) {
+            Success(:final response) => response,
+            _ => null,
+          };
+          if (intro != null) {
+            title = intro.title ?? title;
+            desc = intro.desc ?? '';
+          }
+        } catch (_) {}
       }
-      material
-        ..writeln('视频标题：${title.isEmpty ? '（无）' : title}')
-        ..writeln('视频简介：${desc.isEmpty ? '（无）' : desc}');
+      if (transcript.isNotEmpty) {
+        material
+          ..writeln('视频标题：${title.isEmpty ? '（无）' : title}')
+          ..writeln('字幕文本：')
+          ..writeln(transcript);
+      } else {
+        if (title.isEmpty && desc.isEmpty) {
+          throw Exception('没有可用的总结素材');
+        }
+        material
+          ..writeln('视频标题：${title.isEmpty ? '（无）' : title}')
+          ..writeln('视频简介：${desc.isEmpty ? '（无）' : desc}');
+      }
     }
     final customText = await AiCustomClient.chat(system, material.toString());
     if (customText.trim().isEmpty) {
       throw Exception('自定义 AI 返回为空');
     }
     return customText.trim();
+  }
+
+  /// 尽力拉取当前视频的首选字幕轨（SubtitleInfo 已按中文优先、人工优先排序），
+  /// 拼成带稀疏时间点的纯文本；失败或无字幕时返回空字符串。
+  static Future<String> _fetchSubtitleTranscript({
+    required String bvid,
+    required int cid,
+  }) async {
+    try {
+      final infoState = await VideoHttp.playInfo(bvid: bvid, cid: cid);
+      final subtitles = switch (infoState) {
+        Success(:final response) => response.subtitle?.subtitles,
+        _ => null,
+      };
+      if (subtitles == null || subtitles.isEmpty) return '';
+
+      String? subtitleUrl;
+      for (final sub in subtitles) {
+        final url = sub.subtitleUrl?.trim();
+        if (url != null && url.isNotEmpty) {
+          subtitleUrl = url;
+          break;
+        }
+      }
+      if (subtitleUrl == null) return '';
+
+      final res = await Request().get(subtitleUrl.http2https);
+      final body = res.data is Map ? res.data['body'] : null;
+      if (body is! List || body.isEmpty) return '';
+
+      final sb = StringBuffer();
+      int lastMarkedSec = -30;
+      for (final item in body) {
+        if (item is! Map) continue;
+        final content = (item['content'] ?? '')
+            .toString()
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+        if (content.isEmpty) continue;
+
+        final from = item['from'];
+        final sec = from is num ? from.toInt() : null;
+        if (sec != null && sec - lastMarkedSec >= 30) {
+          if (sb.isNotEmpty) sb.writeln();
+          sb.write('[${sec}秒] ');
+          lastMarkedSec = sec;
+        } else if (sb.isNotEmpty) {
+          sb.write(' ');
+        }
+        sb.write(content);
+        // 截断超长字幕，避免超出轻量模型的上下文上限。
+        if (sb.length >= _maxTranscriptChars) {
+          sb.write('\n（字幕过长，后续内容已截断）');
+          break;
+        }
+      }
+      return sb.toString().trim();
+    } catch (_) {
+      return '';
+    }
   }
 }

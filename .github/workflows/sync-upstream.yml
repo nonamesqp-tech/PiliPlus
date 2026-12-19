@@ -1,8 +1,8 @@
 name: Sync upstream
 
 # 每天北京时间 04:00 检查上游新版本，把我们的改动 rebase 到新 tag 上。
-# 干净 → 推送分支 + 开 PR（带 automerge 标签，构建通过后自动合并并发版）
-# 有冲突 → 开 issue 并指派给 Copilot 编码代理（云端主机），由它解决冲突后推 PR
+# 干净 → 推送分支 + 开 PR（带 automerge 标签）并显式触发构建，通过后自动合并并发版
+# 有冲突 → 若尚无同版本未关闭冲突 issue，则开 issue 并指派给 Copilot 编码代理解决
 
 on:
   schedule:
@@ -13,6 +13,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  actions: write
 
 jobs:
   sync:
@@ -38,14 +39,14 @@ jobs:
         run: |
           git remote add upstream https://github.com/bggRGjQaUbCoE/PiliPlus.git 2>/dev/null || true
           git fetch upstream --tags --force --quiet
-          LATEST=$(git tag -l '2.*' --sort=-creatordate | head -1)
+          LATEST=$(git tag -l --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+' | head -1)
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
           echo "上游最新：$LATEST（本地基线 ${{ steps.base.outputs.tag }}）"
 
       - name: 是否有新版本
         id: check
         run: |
-          if [ "${{ steps.up.outputs.latest }}" = "${{ steps.base.outputs.tag }}" ]; then
+          if [ -z "${{ steps.up.outputs.latest }}" ] || [ "${{ steps.up.outputs.latest }}" = "${{ steps.base.outputs.tag }}" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "已是最新，跳过"
           else
@@ -88,19 +89,26 @@ jobs:
             --title "跟随上游 ${{ steps.up.outputs.latest }}" \
             --body "$BODY" --label automerge 2>/dev/null || \
           gh pr edit "$BR" --add-label automerge 2>/dev/null || true
+          # GITHUB_TOKEN 创建的 PR 不会触发 on: pull_request，显式触发一次主包验证构建。
+          gh workflow run custom-build.yml --ref "$BR" -f variant=orig -f publish=false
 
       - name: 冲突 → 开 issue
         if: steps.rebase.outputs.conflict == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          BR="sync/upstream-${{ steps.up.outputs.latest }}"
+          TITLE="上游 ${{ steps.up.outputs.latest }} 同步冲突"
+          EXISTING=$(gh issue list --state open --json number,title \
+            -q ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          if [ -n "$EXISTING" ]; then
+            echo "已存在未关闭的冲突 issue #$EXISTING，跳过重复创建"
+            exit 0
+          fi
           FILES=$(cat "$RUNNER_TEMP/conflicts.txt" 2>/dev/null || echo '（未能列出）')
           BODY=$(printf '上游 **%s** 与本仓库改动冲突，自动 rebase 已中止（工作树已还原，未推送任何东西）。\n\n**冲突文件**\n```\n%s\n```\n\n处理办法：本地 `git fetch upstream --tags && git rebase --onto %s %s`，或直接把这份 issue 交给 Copilot / 人工解决后开 PR。' \
             "${{ steps.up.outputs.latest }}" "$FILES" "${{ steps.up.outputs.latest }}" "${{ steps.base.outputs.tag }}")
           # 直接把这份 issue 指派给 Copilot 编码代理：GitHub 会给它开一台云端主机，
           # 在仓库副本里完成 rebase / 冲突解决并推回 PR 分支，人只需 review。
-          TITLE="上游 ${{ steps.up.outputs.latest }} 同步冲突"
           gh issue create --title "$TITLE" --body "$BODY" --assignee copilot --label automerge 2>/dev/null \
             || gh issue create --title "$TITLE" --body "$BODY" --assignee copilot 2>/dev/null \
             || gh issue create --title "$TITLE" --body "$BODY" --label automerge 2>/dev/null \

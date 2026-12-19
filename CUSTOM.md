@@ -47,7 +47,7 @@
 - 支持任意 **OpenAI 兼容**接口：填 `api_url` / `api_key` / `model` 三个字段即可
 - 总结提示词可在设置里改，并有「恢复默认」
 - 结果进历史记录（本地 Hive，最多 30 条）
-- 若上游 B 站不提供 AI 总结（无字幕轨等），自动降级走自己的模型
+- 若上游 B 站不提供 AI 总结，自动降级走自己的模型（优先拉取视频字幕轨作为素材，无字幕再回退标题与简介）
 
 > ⚠️ `api_key` 与上游原版的其他设置一样，明文存在 App 私有目录的 Hive 里。
 
@@ -76,7 +76,7 @@
 cd $FLUTTER_ROOT && git apply <repo>/lib/scripts/media_query.patch
 cd $FLUTTER_ROOT && git apply <repo>/lib/scripts/bottom_sheet_ios_flutter.patch
 
-# 2) 给 material_ui 1.11.1 打 10 个补丁（顺序见 lib/scripts/patch.ps1）
+# 2) 给 material_ui 1.11.1 打 9 个补丁（脚本 scripts/apply-material-patches.sh）
 #    路径以 pub 实际解析到的目录为准：
 #    .dart_tool/package_config.json 里 material_ui 的 rootUri
 #    注意 pubspec.yaml 里 material_ui 已钉死 1.11.1（上游是 ^1.0.0）

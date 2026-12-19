@@ -51,6 +51,16 @@ jobs:
           channel: stable
           cache: true
 
+      - name: 缓存 Gradle 依赖
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle*', 'pubspec.yaml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Android SDK 37
         run: |
           SDKMGR=$(ls -d "$ANDROID_SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
@@ -64,7 +74,7 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
 
       - name: 同步 README / Release 说明
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch
         run: |
           python3 scripts/gen_readme.py
           if ! git diff --quiet -- README.md docs/release-notes.md; then
@@ -83,11 +93,14 @@ jobs:
       - name: 解析依赖
         run: |
           # 上游 pubspec.lock 把 media_kit 一族钉在远端已不可达的 commit 上，
-          # 只能重新解析；易漂移的两个 git 依赖已在 pubspec.yaml 里钉死提交。
+          # 只能重新解析；易漂移的四个 git 依赖已内联到 third_party/。
           rm -f pubspec.lock
           flutter pub get
       - name: 给 material_ui 打补丁
         run: bash scripts/apply-material-patches.sh "$GITHUB_WORKSPACE"
+
+      - name: 静态分析
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: 配置签名
         env:
