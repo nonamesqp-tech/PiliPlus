@@ -140,6 +140,7 @@ class DynRepostItem extends StatelessWidget {
                                 context,
                                 colorScheme,
                                 moduleOpusSummary.summary.text.nodes,
+                                author: author.name,
                               ),
                             ),
                           ),
@@ -177,8 +178,9 @@ class DynRepostItem extends StatelessWidget {
 List<InlineSpan> _parseSummary(
   BuildContext context,
   ColorScheme colorScheme,
-  List<TextNode> nodes,
-) {
+  List<TextNode> nodes, {
+  String? author,
+}) {
   final children = <InlineSpan>[];
   for (final e in nodes) {
     switch (e.nodeType) {
@@ -215,6 +217,7 @@ List<InlineSpan> _parseSummary(
                 ..add(
                   WidgetSpan(
                     child: ImageGridView(
+                      author: author,
                       picArr: pics.items
                           .map(
                             (e) => ImageModel(

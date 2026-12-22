@@ -138,6 +138,26 @@
         "lib/pages/video/controller.dart",
         "lib/plugin/pl_player/view/view.dart"
       ]
+    },
+    {
+      "id": "img-author-name",
+      "title": "下载图片自动带上 UP 主名称",
+      "summary": "保存动态/专栏/评论图片、视频封面、直播封面与实况视频时自动拼接作者昵称前缀",
+      "detail": [
+        "下载原图或实况视频时自动在文件名前拼接 `<UP主昵称>_`，过滤非法文件名字符并限制前缀长度",
+        "覆盖动态、专栏（Opus/HTML）、评论区、转发列表、视频封面（详情页与卡片长按）、直播卡片、UP 主空间头像与头图",
+        "在「设置 → 额外设置」提供「下载图片命名包含 UP 主名称」开关（默认开启），可随时切回原文件名"
+      ],
+      "images": [],
+      "captions": [],
+      "paths": [
+        "lib/utils/image_utils.dart",
+        "lib/models/common/image_preview_type.dart",
+        "lib/common/widgets/image_viewer/gallery_viewer.dart",
+        "lib/common/widgets/image_grid/image_grid_view.dart",
+        "lib/common/widgets/image/image_save.dart",
+        "lib/pages/setting/models/extra_settings.dart"
+      ]
     }
   ]
 }

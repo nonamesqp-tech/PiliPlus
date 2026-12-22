@@ -17,6 +17,7 @@ Widget htmlRender({
   int? imgCount,
   List<String>? imgList,
   required double maxWidth,
+  String? author,
 }) {
   // if (kDebugMode) debugPrint('htmlRender');
   final extensions = [
@@ -54,7 +55,7 @@ Widget htmlRender({
           final width = isEmote ? 22.0 : maxWidth;
           return GestureDetector(
             onTap: () => PageUtils.imageView(
-              imgList: [SourceModel(url: imgUrl)],
+              imgList: [SourceModel(url: imgUrl, author: author)],
               quality: 60,
             ),
             child: fromHero(

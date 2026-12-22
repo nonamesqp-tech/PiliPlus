@@ -711,6 +711,7 @@ class ReplyItemGrpc extends StatelessWidget {
     final pictures = replyItem.content.pictures;
     if (pictures.isEmpty) return null;
     return ImageGridView(
+      author: replyItem.member.name,
       picArr: pictures
           .map(
             (item) => ImageModel(

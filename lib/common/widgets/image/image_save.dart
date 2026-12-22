@@ -18,11 +18,13 @@ void showPgcCover({
   required String? cover,
   dynamic aid,
   String? bvid,
+  String? author,
 }) => imageSaveDialog(
   title: title,
   cover: cover,
   aid: aid,
   bvid: bvid,
+  author: author,
   orientation: .portrait,
   aspectRatio: Style.aspectRatio3x4,
 );
@@ -32,6 +34,7 @@ void imageSaveDialog({
   required String? cover,
   dynamic aid,
   String? bvid,
+  String? author,
   Orientation orientation = .landscape,
   double aspectRatio = Style.aspectRatio16x9,
 }) {
@@ -122,9 +125,10 @@ void imageSaveDialog({
                           iconSize: _iconSize,
                           tooltip: '保存封面图',
                           onPressed: () async {
-                            bool saveStatus = await ImageUtils.downloadImg([
-                              cover,
-                            ]);
+                            bool saveStatus = await ImageUtils.downloadImg(
+                              [cover],
+                              author: author,
+                            );
                             if (saveStatus) {
                               Get.back();
                             }

@@ -568,7 +568,7 @@ class UserInfoCard extends StatelessWidget {
       roomId: live?.liveStatus == 1 ? live!.roomid : null,
       onTap: () => PageUtils.imageView(
         tag: hashCode.toString(),
-        imgList: [SourceModel(url: card.face.http2https)],
+        imgList: [SourceModel(url: card.face.http2https, author: card.name)],
       ),
     );
     if (pendant == null || pendant.isEmpty) {
@@ -663,7 +663,9 @@ class UserInfoCard extends StatelessWidget {
       behavior: .opaque,
       onTap: () => PageUtils.imageView(
         initialPage: controller.page?.round() ?? 0,
-        imgList: imgUrls.map((e) => SourceModel(url: e.fullCover)).toList(),
+        imgList: imgUrls
+            .map((e) => SourceModel(url: e.fullCover, author: card.name))
+            .toList(),
         onPageChanged: controller.jumpToPage,
       ),
       child: Stack(
@@ -733,7 +735,9 @@ class UserInfoCard extends StatelessWidget {
     final img = fullCover ?? imgUrl;
     return GestureDetector(
       behavior: .opaque,
-      onTap: () => PageUtils.imageView(imgList: [SourceModel(url: img)]),
+      onTap: () => PageUtils.imageView(
+        imgList: [SourceModel(url: img, author: card.name)],
+      ),
       child: fromHero(
         tag: img,
         child: CachedNetworkImage(

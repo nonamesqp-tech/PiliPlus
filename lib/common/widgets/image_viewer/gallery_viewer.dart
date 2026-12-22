@@ -566,7 +566,7 @@ class _GalleryViewerState extends State<GalleryViewer>
           DialogOption(
             onPressed: () {
               Get.back();
-              ImageUtils.downloadImg([item.url]);
+              ImageUtils.downloadImg([item.url], author: item.author);
             },
             child: const Text('保存图片', style: TextStyle(fontSize: 14)),
           ),
@@ -584,6 +584,7 @@ class _GalleryViewerState extends State<GalleryViewer>
                 Get.back();
                 ImageUtils.downloadImg(
                   widget.sources.map((item) => item.url).toList(),
+                  author: item.author,
                 );
               },
               child: const Text('保存全部图片', style: TextStyle(fontSize: 14)),
@@ -597,6 +598,7 @@ class _GalleryViewerState extends State<GalleryViewer>
                   liveUrl: item.liveUrl!,
                   width: item.width!,
                   height: item.height!,
+                  author: item.author,
                 );
               },
               child: Text(
@@ -618,7 +620,7 @@ class _GalleryViewerState extends State<GalleryViewer>
       items: [
         PopupMenuItem(
           height: 42,
-          onTap: () => ImageUtils.downloadImg([item.url]),
+          onTap: () => ImageUtils.downloadImg([item.url], author: item.author),
           child: const Text('保存图片', style: TextStyle(fontSize: 14)),
         ),
         PopupMenuItem(
@@ -636,6 +638,7 @@ class _GalleryViewerState extends State<GalleryViewer>
             height: 42,
             onTap: () => ImageUtils.downloadImg(
               widget.sources.map((item) => item.url).toList(),
+              author: item.author,
             ),
             child: const Text('保存全部图片', style: TextStyle(fontSize: 14)),
           ),
@@ -647,6 +650,7 @@ class _GalleryViewerState extends State<GalleryViewer>
               liveUrl: item.liveUrl!,
               width: item.width!,
               height: item.height!,
+              author: item.author,
             ),
             child: const Text('保存视频', style: TextStyle(fontSize: 14)),
           ),

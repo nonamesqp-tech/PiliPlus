@@ -1178,8 +1178,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         ),
       if (videoDetailController.cover.value.isNotEmpty)
         PopupMenuItem(
-          onTap: () =>
-              ImageUtils.downloadImg([videoDetailController.cover.value]),
+          onTap: () => ImageUtils.downloadImg(
+            [videoDetailController.cover.value],
+            author: videoDetailController.isUgc
+                ? ugcIntroController.videoDetail.value.owner?.name
+                : null,
+          ),
           child: const Text('保存封面'),
         ),
       if (!videoDetailController.isFileSource && videoDetailController.isUgc)

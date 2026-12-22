@@ -90,6 +90,7 @@ Widget forwardPanel(
         title: title,
         cover: cover,
         bvid: bvid,
+        author: orig.modules.moduleAuthor?.name,
       );
     }
   }

@@ -85,6 +85,7 @@ class VideoCardV extends StatelessWidget {
       title: videoItem.title,
       cover: videoItem.cover,
       bvid: videoItem.bvid,
+      author: videoItem.owner.name,
     );
     return Stack(
       clipBehavior: Clip.none,

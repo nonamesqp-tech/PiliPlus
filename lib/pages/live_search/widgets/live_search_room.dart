@@ -20,6 +20,7 @@ class LiveCardVSearch extends StatelessWidget {
     void onLongPress() => imageSaveDialog(
       title: item.title,
       cover: item.cover,
+      author: item.name,
     );
     return Card(
       child: InkWell(

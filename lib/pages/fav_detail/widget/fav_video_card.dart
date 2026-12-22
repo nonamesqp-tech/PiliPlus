@@ -79,6 +79,7 @@ class FavVideoCardH extends StatelessWidget {
             title: item.title,
             cover: item.cover,
             bvid: item.bvid,
+            author: item.upper?.name,
           );
 
     return Material(

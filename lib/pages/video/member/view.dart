@@ -274,7 +274,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
       child: Row(
         spacing: 10,
         children: [
-          _buildAvatar(memberInfoModel.face!),
+          _buildAvatar(memberInfoModel.face!, memberInfoModel.name),
           Expanded(child: _buildInfo(memberInfoModel)),
         ],
       ),
@@ -443,9 +443,9 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
     );
   }
 
-  Widget _buildAvatar(String face) => GestureDetector(
+  Widget _buildAvatar(String face, [String? author]) => GestureDetector(
     onTap: () => PageUtils.imageView(
-      imgList: [SourceModel(url: face)],
+      imgList: [SourceModel(url: face, author: author)],
     ),
     child: NetworkImgLayer(
       src: face,

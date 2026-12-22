@@ -41,6 +41,7 @@ class OpusContent extends StatelessWidget {
   final double maxWidth;
   final String opusId;
   final bool reverse;
+  final String? author;
 
   const OpusContent({
     super.key,
@@ -49,6 +50,7 @@ class OpusContent extends StatelessWidget {
     required this.maxWidth,
     required this.opusId,
     required this.reverse,
+    this.author,
   });
 
   static InlineSpan _node2Widget({
@@ -395,6 +397,7 @@ class OpusContent extends StatelessWidget {
                 );
               } else {
                 return ImageGridView(
+                  author: author,
                   picArr: pics
                       .map(
                         (e) => ImageModel(

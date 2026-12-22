@@ -56,7 +56,12 @@ class ArticleController extends CommonDynController
   List<SourceModel>? _images;
   List<SourceModel> images() => _images ??= opus!
       .where((e) => e.paraType == 2 && e.pic != null)
-      .map((e) => SourceModel(url: e.pic!.pics!.first.url!))
+      .map(
+        (e) => SourceModel(
+          url: e.pic!.pics!.first.url!,
+          author: summary.author?.name,
+        ),
+      )
       .toList();
 
   @override

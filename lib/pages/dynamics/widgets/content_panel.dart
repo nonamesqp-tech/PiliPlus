@@ -105,6 +105,7 @@ Widget content(
         if (pics != null && pics.isNotEmpty)
           ImageGridView(
             fullScreen: true,
+            author: item.modules.moduleAuthor?.name,
             picArr: pics
                 .map(
                   (item) => ImageModel(
