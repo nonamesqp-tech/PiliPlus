@@ -491,7 +491,31 @@ Future<void> _showRemoteConfigDialog(
   await GStorage.setting.put(SettingBoxKey.cacheRemotePassword, pass);
   await GStorage.setting.put(SettingBoxKey.cacheRemoteDir, dir);
   setState();
-  SmartDialog.showToast('远程缓存配置已保存');
+
+  final service = Get.find<DownloadService>();
+  if (uri.isEmpty || dir.isEmpty) {
+    await service.initDownloadList();
+    SmartDialog.showToast('远程缓存配置已保存');
+    return;
+  }
+  SmartDialog.showLoading(msg: '正在连接并扫描远程缓存…');
+  Object? failure;
+  try {
+    await service.initDownloadList();
+  } catch (e) {
+    failure = e;
+  } finally {
+    SmartDialog.dismiss(status: SmartStatus.loading);
+  }
+  final error = failure?.toString() ?? service.lastRemoteCacheError;
+  SmartDialog.showToast(
+    error == null
+        ? '远程缓存已生效，共 ${service.remoteCacheCount} 个视频'
+        : '配置已保存，但远程扫描失败：$error',
+    displayTime: error == null
+        ? const Duration(seconds: 2)
+        : const Duration(seconds: 6),
+  );
 }
 
 /// 把下载缓存按原生 pageDir/entryDir 目录结构同步到 WebDAV，
@@ -510,15 +534,16 @@ Future<void> _exportToRemote() async {
       SmartDialog.showToast('当前没有可导出的缓存');
       return;
     }
-    final client = webdav.newClient(
-      uri,
-      user: Pref.cacheRemoteUsername,
-      password: Pref.cacheRemotePassword,
-    )
-      ..setHeaders({'accept-charset': 'utf-8'})
-      ..setConnectTimeout(12000)
-      ..setReceiveTimeout(30000)
-      ..setSendTimeout(30000);
+    final client =
+        webdav.newClient(
+            uri,
+            user: Pref.cacheRemoteUsername,
+            password: Pref.cacheRemotePassword,
+          )
+          ..setHeaders({'accept-charset': 'utf-8'})
+          ..setConnectTimeout(12000)
+          ..setReceiveTimeout(30000)
+          ..setSendTimeout(30000);
     var remoteRoot = Pref.cacheRemoteDir;
     if (!remoteRoot.startsWith('/')) remoteRoot = '/$remoteRoot';
     if (remoteRoot.endsWith('/')) {

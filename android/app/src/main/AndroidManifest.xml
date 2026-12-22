@@ -35,6 +35,7 @@
         </intent>
     </queries>
 
+    <!-- 局域网 WebDAV 与 127.0.0.1 远程缓存代理需要支持 HTTP；HTTPS 不受影响。 -->
     <application xmlns:tools="http://schemas.android.com/tools"
         android:name="${applicationName}"
         android:allowBackup="false"
@@ -42,6 +43,7 @@
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:usesCleartextTraffic="true"
         tools:replace="android:allowBackup">
         <meta-data
             android:name="io.flutter.embedding.android.EnableImpeller"

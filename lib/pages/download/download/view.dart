@@ -47,6 +47,28 @@ class _DownloadPageState extends State<DownloadPage>
     super.dispose();
   }
 
+  Future<void> _refreshCacheList() async {
+    SmartDialog.showLoading(msg: '正在刷新本地与远程缓存…');
+    Object? failure;
+    try {
+      await downloadService.initDownloadList();
+    } catch (e) {
+      failure = e;
+    } finally {
+      SmartDialog.dismiss(status: SmartStatus.loading);
+    }
+    final error = failure?.toString() ?? downloadService.lastRemoteCacheError;
+    SmartDialog.showToast(
+      error == null
+          ? '刷新完成：共 ${downloadService.downloadList.length} 个缓存，'
+                '其中远程 ${downloadService.remoteCacheCount} 个'
+          : '列表已刷新，但远程扫描失败：$error',
+      displayTime: error == null
+          ? const Duration(seconds: 2)
+          : const Duration(seconds: 6),
+    );
+  }
+
   @override
   Future<bool> onUpdate(
     Future<bool> Function(BiliDownloadEntryInfo e) toElement,
@@ -177,6 +199,11 @@ class _DownloadPageState extends State<DownloadPage>
             child: AppBar(
               title: const Text('离线缓存'),
               actions: [
+                IconButton(
+                  tooltip: '刷新本地与远程缓存',
+                  onPressed: _refreshCacheList,
+                  icon: const Icon(Icons.refresh),
+                ),
                 IconButton(
                   tooltip: '搜索',
                   onPressed: () async {
