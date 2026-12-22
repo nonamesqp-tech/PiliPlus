@@ -165,6 +165,7 @@ abstract final class SettingBoxKey {
       showFsScreenshotBtn = 'showFsScreenshotBtn',
       showFsLockBtn = 'showFsLockBtn',
       silentDownImg = 'silentDownImg',
+      imgNameIncludeAuthor = 'imgNameIncludeAuthor',
       showMemberShop = 'showMemberShop',
       enablePlayAll = 'enablePlayAll',
       enableTapDm = 'enableTapDm',

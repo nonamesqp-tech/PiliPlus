@@ -32,6 +32,7 @@ class VideoCardH extends StatelessWidget {
     bvid: videoItem.bvid,
     title: videoItem.title,
     cover: videoItem.cover,
+    author: videoItem.owner.name,
   );
 
   @override

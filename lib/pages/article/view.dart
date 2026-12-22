@@ -222,6 +222,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
               maxWidth: maxWidth,
               opusId: controller.id,
               reverse: reverse,
+              author: controller.summary.author?.name,
             );
           } else if (modules?.moduleBlocked case final moduleBlocked?) {
             // if (kDebugMode) debugPrint('moduleBlocked');
@@ -249,6 +250,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   context: context,
                   html: controller.articleData!.content!,
                   maxWidth: maxWidth,
+                  author: controller.summary.author?.name,
                 ),
               );
             } else {
@@ -260,6 +262,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                     context: context,
                     element: res.body!.children[index],
                     maxWidth: maxWidth,
+                    author: controller.summary.author?.name,
                   );
                 },
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -647,7 +650,14 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                 behavior: .opaque,
                 onTap: () => PageUtils.imageView(
                   quality: 60,
-                  imgList: pics.map((e) => SourceModel(url: e.url!)).toList(),
+                  imgList: pics
+                      .map(
+                        (e) => SourceModel(
+                          url: e.url!,
+                          author: controller.summary.author?.name,
+                        ),
+                      )
+                      .toList(),
                   initialPage: index,
                 ),
                 child: Hero(

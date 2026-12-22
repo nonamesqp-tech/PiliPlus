@@ -1061,6 +1061,9 @@ abstract final class Pref {
   static bool get silentDownImg =>
       _setting.get(SettingBoxKey.silentDownImg, defaultValue: false);
 
+  static bool get imgNameIncludeAuthor =>
+      _setting.get(SettingBoxKey.imgNameIncludeAuthor, defaultValue: true);
+
   static String get buvid {
     String? value = _setting.get(SettingBoxKey.buvid);
     if (value != null) return value;

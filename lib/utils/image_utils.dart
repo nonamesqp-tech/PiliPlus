@@ -26,6 +26,35 @@ import 'package:share_plus/share_plus.dart';
 
 abstract final class ImageUtils {
   static bool silentDownImg = Pref.silentDownImg;
+  static bool imgNameIncludeAuthor = Pref.imgNameIncludeAuthor;
+  static final _illegalFileNameChars = RegExp(
+    r'[\\/:*?"<>|\x00-\x1F\x7F]+',
+  );
+  static final _multiSpaceRegex = RegExp(r'\s+');
+  static final _edgeNoiseRegex = RegExp(r'^[._\s]+|[._\s]+$');
+
+  static String? _sanitizeAuthor(String? author) {
+    if (author == null) return null;
+    String clean = author
+        .trim()
+        .replaceAll(_illegalFileNameChars, '_')
+        .replaceAll(_multiSpaceRegex, ' ')
+        .replaceAll(_edgeNoiseRegex, '');
+    if (clean.isEmpty) return null;
+    if (clean.runes.length > 40) {
+      clean = String.fromCharCodes(clean.runes.take(40))
+          .replaceAll(_edgeNoiseRegex, '');
+    }
+    return clean.isEmpty ? null : clean;
+  }
+
+  static String formatFileName(String rawName, {String? author}) {
+    if (!imgNameIncludeAuthor) return rawName;
+    final safeAuthor = _sanitizeAuthor(author);
+    if (safeAuthor == null) return rawName;
+    final prefix = '${safeAuthor}_';
+    return rawName.startsWith(prefix) ? rawName : '$prefix$rawName';
+  }
   static final _albumPath = Platform.isAndroid
       ? 'Pictures/${Constants.appName}'
       : Constants.appName;
@@ -93,6 +122,7 @@ abstract final class ImageUtils {
     required String liveUrl,
     required int width,
     required int height,
+    String? author,
   }) async {
     try {
       if (PlatformUtils.isMobile && !await checkPermissionDependOnSdkInt()) {
@@ -100,7 +130,10 @@ abstract final class ImageUtils {
       }
       if (!silentDownImg) SmartDialog.showLoading(msg: '正在下载');
 
-      String videoName = "video_${Utils.getFileName(liveUrl)}";
+      String videoName = formatFileName(
+        "video_${Utils.getFileName(liveUrl)}",
+        author: author,
+      );
       String videoPath = '$tmpDirPath/$videoName';
 
       final res = await Request().downloadFile(liveUrl.http2https, videoPath);
@@ -141,7 +174,10 @@ abstract final class ImageUtils {
     }
   }
 
-  static Future<bool> downloadImg(List<String> imgList) async {
+  static Future<bool> downloadImg(
+    List<String> imgList, {
+    String? author,
+  }) async {
     if (PlatformUtils.isMobile && !await checkPermissionDependOnSdkInt()) {
       return false;
     }
@@ -149,7 +185,7 @@ abstract final class ImageUtils {
       SmartDialog.showLoading(msg: '正在下载原图');
     }
     final futures = imgList.map((url) async {
-      final name = Utils.getFileName(url);
+      final name = formatFileName(Utils.getFileName(url), author: author);
       final file = await CacheManager.manager.getSingleFile(url.http2https);
       return (file, name);
     });

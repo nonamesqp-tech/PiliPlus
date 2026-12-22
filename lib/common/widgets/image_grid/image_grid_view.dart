@@ -68,11 +68,13 @@ class ImageGridView extends StatelessWidget {
     required this.picArr,
     this.onViewImage,
     this.fullScreen = false,
+    this.author,
   });
 
   final List<ImageModel> picArr;
   final VoidCallback? onViewImage;
   final bool fullScreen;
+  final String? author;
 
   static bool horizontalPreview = Pref.horizontalPreview;
   static final _regex = RegExp(r'/videoV|/dynamicDetail$|/articlePage');
@@ -88,6 +90,7 @@ class ImageGridView extends StatelessWidget {
           width: isLive ? item.width.toInt() : null,
           height: isLive ? item.height.toInt() : null,
           isLongPic: item.isLongPic,
+          author: author,
         );
       },
     ).toList();
@@ -156,7 +159,7 @@ class ImageGridView extends StatelessWidget {
           ),
         PopupMenuItem(
           height: 42,
-          onTap: () => ImageUtils.downloadImg([item.url]),
+          onTap: () => ImageUtils.downloadImg([item.url], author: author),
           child: const Text('保存图片', style: TextStyle(fontSize: 14)),
         ),
         if (PlatformUtils.isDesktop)
@@ -168,8 +171,10 @@ class ImageGridView extends StatelessWidget {
         if (picArr.length > 1)
           PopupMenuItem(
             height: 42,
-            onTap: () =>
-                ImageUtils.downloadImg(picArr.map((item) => item.url).toList()),
+            onTap: () => ImageUtils.downloadImg(
+              picArr.map((item) => item.url).toList(),
+              author: author,
+            ),
             child: const Text('保存全部', style: TextStyle(fontSize: 14)),
           ),
         if (item.isLivePhoto)
@@ -180,6 +185,7 @@ class ImageGridView extends StatelessWidget {
               liveUrl: item.liveUrl!,
               width: item.width.toInt(),
               height: item.height.toInt(),
+              author: author,
             ),
             child: Text(
               '保存${Platform.isIOS ? '实况' : '视频'}',

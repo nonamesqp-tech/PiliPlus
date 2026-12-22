@@ -159,6 +159,14 @@ List<SettingsModel> get extraSettings => [
     onChanged: (value) => ImageUtils.silentDownImg = value,
   ),
   SwitchModel(
+    title: '下载图片命名包含 UP 主名称',
+    subtitle: '保存图片与实况视频时在文件名前加上 UP 主/作者昵称',
+    leading: const Icon(Icons.badge_outlined),
+    setKey: SettingBoxKey.imgNameIncludeAuthor,
+    defaultVal: true,
+    onChanged: (value) => ImageUtils.imgNameIncludeAuthor = value,
+  ),
+  SwitchModel(
     title: '长按/右键显示图片菜单',
     leading: const Icon(Icons.menu),
     setKey: SettingBoxKey.enableImgMenu,

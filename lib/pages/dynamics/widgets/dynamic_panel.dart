@@ -202,6 +202,7 @@ class DynamicPanel extends StatelessWidget {
       title: title,
       cover: cover,
       bvid: bvid,
+      author: item.modules.moduleAuthor?.name,
     );
   }
 

@@ -20,6 +20,7 @@ class LiveCardVFollow extends StatelessWidget {
     void onLongPress() => imageSaveDialog(
       title: liveItem.title,
       cover: liveItem.roomCover,
+      author: liveItem.uname,
     );
     return Card(
       child: InkWell(
