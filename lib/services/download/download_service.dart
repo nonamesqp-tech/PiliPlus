@@ -50,6 +50,11 @@ class DownloadService extends GetxService {
   final waitDownloadQueue = RxList<BiliDownloadEntryInfo>();
   final downloadList = <BiliDownloadEntryInfo>[];
 
+  /// 最近一次远程扫描结果，供设置保存与离线页刷新时给出明确反馈。
+  String? lastRemoteCacheError;
+  int remoteCacheCount = 0;
+  int _readGeneration = 0;
+
   int? _curCid;
   int? get curCid => _curCid;
   final curDownload = Rxn<BiliDownloadEntryInfo>();
@@ -78,79 +83,122 @@ class DownloadService extends GetxService {
     initDownloadList();
   }
 
-  void initDownloadList() {
-    waitForInitialization = _readDownloadList();
+  Future<void> initDownloadList() {
+    final generation = ++_readGeneration;
+    final future = _readDownloadList(generation);
+    waitForInitialization = future;
+    return future.whenComplete(() {
+      // 设置页保存、目录切换等操作也必须唤醒已经打开的离线缓存页。
+      if (generation == _readGeneration) flagNotifier.refresh();
+    });
   }
 
-  Future<void> _readDownloadList() async {
-    downloadList.clear();
+  Future<void> _readDownloadList(int generation) async {
+    final result = <BiliDownloadEntryInfo>[];
     final downloadDir = Directory(await _getDownloadPath());
-    await for (final dir in downloadDir.list()) {
-      if (dir is Directory) {
-        downloadList.addAll(await _readDownloadDirectory(dir));
+    if (await downloadDir.exists()) {
+      await for (final dir in downloadDir.list()) {
+        if (dir is Directory) {
+          result.addAll(await _readDownloadDirectory(dir));
+        }
       }
     }
-    await _readRemoteDownloadList();
-    downloadList.sort((a, b) => b.timeUpdateStamp.compareTo(a.timeUpdateStamp));
+    result.addAll(await _readRemoteDownloadList(generation));
+    if (generation != _readGeneration) return;
+    downloadList
+      ..clear()
+      ..addAll(result)
+      ..sort((a, b) => b.timeUpdateStamp.compareTo(a.timeUpdateStamp));
   }
 
   /// 扫描「远程缓存配置」里的 WebDAV 目录，按原生 pageDir/entryDir/entry.json
   /// 结构把远程缓存合并进 downloadList，供原生离线缓存页直接查看与播放。
-  Future<void> _readRemoteDownloadList() async {
+  Future<List<BiliDownloadEntryInfo>> _readRemoteDownloadList(
+    int generation,
+  ) async {
+    final result = <BiliDownloadEntryInfo>[];
+    final errors = <String>[];
+    void updateStatus() {
+      if (generation != _readGeneration) return;
+      remoteCacheCount = result.length;
+      lastRemoteCacheError = errors.isEmpty ? null : errors.join('\n');
+    }
+
+    final uri = Pref.cacheRemoteUri;
+    if (uri.isEmpty) {
+      updateStatus();
+      return result;
+    }
+    // 用户添加的多个远程目录；兼容旧的单一「远程缓存配置」目录。
+    final roots = <String>[...Pref.cacheRemoteDirs];
+    final single = Pref.cacheRemoteDir;
+    if (single.isNotEmpty && !roots.contains(single)) roots.add(single);
+    if (roots.isEmpty) {
+      updateStatus();
+      return result;
+    }
+    final client =
+        webdav.newClient(
+            uri,
+            user: Pref.cacheRemoteUsername,
+            password: Pref.cacheRemotePassword,
+          )
+          ..setConnectTimeout(12000)
+          ..setReceiveTimeout(20000)
+          ..setSendTimeout(20000);
     try {
-      final uri = Pref.cacheRemoteUri;
-      if (uri.isEmpty) return;
-      // 用户添加的多个远程目录；兼容旧的单一「远程缓存配置」目录。
-      final roots = <String>[...Pref.cacheRemoteDirs];
-      final single = Pref.cacheRemoteDir;
-      if (single.isNotEmpty && !roots.contains(single)) roots.add(single);
-      if (roots.isEmpty) return;
-      final client = webdav.newClient(
-        uri,
-        user: Pref.cacheRemoteUsername,
-        password: Pref.cacheRemotePassword,
-      );
       for (final rawRoot in roots) {
         var remoteRoot = rawRoot;
         if (!remoteRoot.startsWith('/')) remoteRoot = '/$remoteRoot';
-        if (remoteRoot.endsWith('/')) {
+        if (remoteRoot.length > 1 && remoteRoot.endsWith('/')) {
           remoteRoot = remoteRoot.substring(0, remoteRoot.length - 1);
         }
-        final pageDirs = await client.readDir(remoteRoot);
-        for (final pageDir in pageDirs) {
-          final pagePath = pageDir.path;
-          if (pagePath == null || pageDir.isDir != true) continue;
-          final entryDirs = await client.readDir(pagePath);
-          for (final entryDir in entryDirs) {
-            final entryPath = entryDir.path;
-            if (entryPath == null || entryDir.isDir != true) continue;
-            final entryBase = entryPath.endsWith('/')
-                ? entryPath.substring(0, entryPath.length - 1)
-                : entryPath;
-            final entryFilePath = '$entryBase/$_entryFile';
-            try {
-              final bytes = await client.read(entryFilePath);
-              final entry = BiliDownloadEntryInfo.fromJson(
-                      jsonDecode(utf8.decode(bytes)), entryPath)
-                  ..pageDirPath = pagePath
-                  ..entryDirPath = entryPath
-                  ..isRemote = true
-                  ..status = DownloadStatus.completed;
-              if (entry.isCompleted &&
-                  !downloadList.any((e) => e.entryDirPath == entryPath)) {
-                downloadList.add(entry);
-              }
-            } catch (_) {
-              if (kDebugMode) {
-                debugPrint('skip remote entry: $entryFilePath');
+        try {
+          final pageDirs = await client.readDir(remoteRoot);
+          for (final pageDir in pageDirs) {
+            final pagePath = pageDir.path;
+            if (pagePath == null || pageDir.isDir != true) continue;
+            final entryDirs = await client.readDir(pagePath);
+            for (final entryDir in entryDirs) {
+              final entryPath = entryDir.path;
+              if (entryPath == null || entryDir.isDir != true) continue;
+              final entryBase = entryPath.endsWith('/')
+                  ? entryPath.substring(0, entryPath.length - 1)
+                  : entryPath;
+              final entryFilePath = '$entryBase/$_entryFile';
+              try {
+                final bytes = await client.read(entryFilePath);
+                final entry =
+                    BiliDownloadEntryInfo.fromJson(
+                        jsonDecode(utf8.decode(bytes)),
+                        entryPath,
+                      )
+                      ..pageDirPath = pagePath
+                      ..entryDirPath = entryPath
+                      ..isRemote = true
+                      ..status = DownloadStatus.completed;
+                if (entry.isCompleted &&
+                    !result.any((e) => e.entryDirPath == entryPath)) {
+                  result.add(entry);
+                }
+              } catch (_) {
+                if (kDebugMode) {
+                  debugPrint('skip remote entry: $entryFilePath');
+                }
               }
             }
           }
+        } catch (e) {
+          // 一个目录失败不影响其他远程目录，同时把原因反馈给手动扫描入口。
+          errors.add('$remoteRoot：$e');
+          if (kDebugMode) debugPrint('scan remote cache failed: $e');
         }
       }
-    } catch (e) {
-      if (kDebugMode) debugPrint('scan remote cache failed: $e');
+    } finally {
+      client.c.close(force: true);
+      updateStatus();
     }
+    return result;
   }
 
   @pragma('vm:notify-debugger-on-exception')
@@ -180,7 +228,12 @@ class DownloadService extends GetxService {
             if (entry.isCompleted) {
               result.add(entry);
             } else {
-              waitDownloadQueue.add(entry..status = DownloadStatus.wait);
+              // 手动刷新会再次扫描本地目录，避免把同一未完成缓存重复排队。
+              if (waitDownloadQueue.every(
+                (e) => e.entryDirPath != entryDirPath,
+              )) {
+                waitDownloadQueue.add(entry..status = DownloadStatus.wait);
+              }
             }
           } catch (_) {
             if (kDebugMode) rethrow;
