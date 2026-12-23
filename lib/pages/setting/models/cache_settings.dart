@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/remote_dir_picker.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -231,54 +232,59 @@ void _showDownPathDialog(BuildContext context, VoidCallback setState) {
                         ),
                       ),
                     ),
-                    ...remoteDirs.map(
-                      (dir) => ListTile(
-                        dense: true,
-                        selected: selectedRemote == dir,
-                        selectedTileColor: colorScheme.primary.withValues(
-                          alpha: 0.08,
-                        ),
-                        leading: Icon(
-                          selectedRemote == dir
-                              ? Icons.radio_button_checked
-                              : Icons.cloud_outlined,
-                          size: 20,
-                        ),
-                        title: Text(
-                          dir,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.close, size: 18),
-                          tooltip: '移除该远程目录',
-                          onPressed: () async {
-                            remoteDirs.remove(dir);
-                            await GStorage.setting.put(
-                              SettingBoxKey.cacheRemoteDirs,
-                              remoteDirs,
-                            );
-                            if (selectedRemote == dir) {
-                              selectedRemote = '';
+                    _RemoteSourceTile(
+                      title: '全部已添加目录',
+                      selected: selectedRemote.isEmpty,
+                      icon: Icons.cloud_done_outlined,
+                      onTap: selectedRemote.isEmpty
+                          ? null
+                          : () async {
+                              setDialogState(() => selectedRemote = '');
                               await GStorage.setting.delete(
                                 SettingBoxKey.cacheRemoteActive,
                               );
-                            }
-                            Get.find<DownloadService>().initDownloadList();
-                            setDialogState(() {});
-                            setState();
-                          },
-                        ),
-                        onTap: () async {
-                          selectedRemote = dir;
+                              Get.find<DownloadService>().initDownloadList();
+                              setState();
+                              SmartDialog.showToast('正在显示全部远程缓存目录');
+                            },
+                    ),
+                    ...remoteDirs.map(
+                      (dir) => _RemoteSourceTile(
+                        title: dir,
+                        selected: selectedRemote == dir,
+                        icon: Icons.cloud_outlined,
+                        onRemove: () async {
+                          setDialogState(() {
+                            remoteDirs.remove(dir);
+                            if (selectedRemote == dir) selectedRemote = '';
+                          });
                           await GStorage.setting.put(
-                            SettingBoxKey.cacheRemoteActive,
-                            dir,
+                            SettingBoxKey.cacheRemoteDirs,
+                            remoteDirs,
                           );
+                          if (Pref.cacheRemoteActive == dir) {
+                            await GStorage.setting.delete(
+                              SettingBoxKey.cacheRemoteActive,
+                            );
+                          }
                           Get.find<DownloadService>().initDownloadList();
-                          SmartDialog.showToast('已选择远程缓存源：$dir，在「离线缓存」页查看/播放');
-                          setDialogState(() {});
+                          setState();
                         },
+                        onTap: selectedRemote == dir
+                            ? null
+                            : () async {
+                                // 先更新界面，选中动画不等待网络和持久化。
+                                setDialogState(() => selectedRemote = dir);
+                                await GStorage.setting.put(
+                                  SettingBoxKey.cacheRemoteActive,
+                                  dir,
+                                );
+                                Get.find<DownloadService>().initDownloadList();
+                                setState();
+                                SmartDialog.showToast(
+                                  '已选择远程缓存源：$dir，在「离线缓存」页查看/播放',
+                                );
+                              },
                       ),
                     ),
                   ],
@@ -324,6 +330,77 @@ void _showDownPathDialog(BuildContext context, VoidCallback setState) {
   );
 }
 
+class _RemoteSourceTile extends StatelessWidget {
+  const _RemoteSourceTile({
+    required this.title,
+    required this.selected,
+    required this.icon,
+    this.onTap,
+    this.onRemove,
+  });
+
+  final String title;
+  final bool selected;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: selected
+            ? colorScheme.primary.withValues(alpha: 0.10)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: ListTile(
+        dense: true,
+        selected: selected,
+        selectedTileColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        leading: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          transitionBuilder: (child, animation) => ScaleTransition(
+            scale: animation,
+            child: FadeTransition(opacity: animation, child: child),
+          ),
+          child: Icon(
+            selected ? Icons.check_circle : icon,
+            key: ValueKey(selected ? 'selected' : icon.codePoint),
+            size: selected ? 22 : 20,
+            color: selected ? colorScheme.primary : null,
+          ),
+        ),
+        title: AnimatedDefaultTextStyle(
+          duration: const Duration(milliseconds: 180),
+          style: TextStyle(
+            color: selected ? colorScheme.primary : colorScheme.onSurface,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+          ),
+          child: Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        trailing: onRemove == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.close, size: 18),
+                tooltip: '移除该远程目录',
+                onPressed: onRemove,
+              ),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
 /// 添加一个远程 WebDAV 缓存目录（共用「远程缓存配置」的地址与账号）。
 Future<void> _addRemoteDir(
   BuildContext context,
@@ -353,6 +430,23 @@ Future<void> _addRemoteDir(
               hintText: '/PiliPlus/cache',
             ),
           ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final selected = await showRemoteDirPicker(context);
+                if (selected != null && context.mounted) {
+                  ctl.text = selected;
+                  ctl.selection = TextSelection.collapsed(
+                    offset: ctl.text.length,
+                  );
+                }
+              },
+              icon: const Icon(Icons.folder_open_outlined),
+              label: const Text('浏览 WebDAV 文件夹（不显示文件）'),
+            ),
+          ),
         ],
       ),
       actions: [
@@ -364,7 +458,10 @@ Future<void> _addRemoteDir(
       ],
     ),
   );
-  if (ok != true) return;
+  if (ok != true) {
+    ctl.dispose();
+    return;
+  }
   var dir = ctl.text.trim();
   ctl.dispose();
   if (dir.isEmpty) {
