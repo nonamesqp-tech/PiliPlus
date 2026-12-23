@@ -130,9 +130,16 @@ class DownloadService extends GetxService {
       return result;
     }
     // 用户添加的多个远程目录；兼容旧的单一「远程缓存配置」目录。
-    final roots = <String>[...Pref.cacheRemoteDirs];
+    final configuredRoots = <String>[...Pref.cacheRemoteDirs];
     final single = Pref.cacheRemoteDir;
-    if (single.isNotEmpty && !roots.contains(single)) roots.add(single);
+    if (single.isNotEmpty && !configuredRoots.contains(single)) {
+      configuredRoots.add(single);
+    }
+    // 「全部已添加目录」使用空值；选中单个源后只扫描该目录，避免选显不一致。
+    final active = Pref.cacheRemoteActive;
+    final roots = active.isNotEmpty && configuredRoots.contains(active)
+        ? <String>[active]
+        : configuredRoots;
     if (roots.isEmpty) {
       updateStatus();
       return result;
